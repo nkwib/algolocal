@@ -12,7 +12,7 @@ import {
   Background, Controls, Handle, MiniMap, Position, ReactFlow, useEdgesState, useNodesState,
   type Edge, type Node, type NodeProps,
 } from '@xyflow/react';
-import { Group, Stack, Text } from '@mantine/core';
+import { Group, Stack, Text, useComputedColorScheme } from '@mantine/core';
 import type { TopologyGraph, TopologyStatus } from '../../lib/opslab/lab';
 
 import '@xyflow/react/dist/style.css';
@@ -89,6 +89,8 @@ export interface TopologyViewProps {
 }
 
 export default function TopologyView({ graph, onInspect, highlight }: TopologyViewProps) {
+  // xyflow 13 默认跟随系统配色，要跟应用主题走得显式指定
+  const colorScheme = useComputedColorScheme('light');
   const initialNodes = useMemo<Node[]>(
     () => graph.nodes.map((node) => ({
       id: node.id,
@@ -145,6 +147,7 @@ export default function TopologyView({ graph, onInspect, highlight }: TopologyVi
           const found = graph.nodes.find((item) => item.id === node.id);
           if (found) onInspect?.(found.command);
         }}
+        forceColorMode={colorScheme}
         fitView
         proOptions={{ hideAttribution: false }}
         nodesDraggable={false}

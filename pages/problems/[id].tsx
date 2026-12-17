@@ -87,6 +87,11 @@ export default function ProblemPage() {
     setCodeLanguage(language);
   }, []);
   
+  // 「加入正式用例」之后就地更新题目，下一次 Submit 会跑到新用例
+  const handleProblemTestsChanged = useCallback((tests: Array<{ input: string; output: string }>) => {
+    setProblem((prev: any) => (prev ? { ...prev, tests } : prev));
+  }, []);
+
   // Resizable split pane state
   const [leftWidth, setLeftWidth] = useState(30); // percentage - default 30% for problem & results, 70% for code editor
   const [isDragging, setIsDragging] = useState(false);
@@ -712,6 +717,8 @@ export default function ProblemPage() {
                 onCodeChange={handleCodeChange}
                 disableAiSolution={drillAidLocked}
                 cold={cold}
+                showTestcases
+                onProblemTestsChanged={handleProblemTestsChanged}
                 onTraceOpened={() => { usedTraceRef.current = true; }}
                 onAiSolutionUsed={() => { usedAiRef.current = true; }}
                 onAiAssistUsed={

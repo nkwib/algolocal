@@ -25,6 +25,7 @@ import {
   IconDotsVertical,
   IconMap2,
   IconPlayerPlay,
+  IconSend,
   IconTextWrap,
   IconWand,
 } from '@tabler/icons-react';
@@ -35,8 +36,9 @@ import TracePlayer from './TracePlayer';
 import BreakpointList from './BreakpointList';
 import { useTranslation, useI18n } from '../contexts/I18nContext';
 import { useTheme } from '../contexts/ThemeContext';
-import { useWasmExecutor } from '../hooks/useWasmExecutor';
+import { useWasmExecutor, type CustomCaseInput } from '../hooks/useWasmExecutor';
 import ConsoleOutput from './ConsoleOutput';
+import TestcasePanel, { useTestcases } from './TestcasePanel';
 import {
   DEFAULT_PREFS,
   EditorPrefs,
@@ -48,6 +50,7 @@ import { clearDraft, draftStatus, initialCodeFor, persistDraft } from '../lib/pr
 import { useAiConfig } from '../hooks/useAiConfig';
 import { readableErrorBody } from '../lib/errorBody';
 import { splitTextStreamError } from '../lib/textStreamProtocol';
+import { formatOutput } from '../lib/formatOutput';
 
 // WASM 支持的语言配置
 const WASM_SUPPORTED_LANGUAGES = [
@@ -55,26 +58,6 @@ const WASM_SUPPORTED_LANGUAGES = [
   { value: 'typescript', label: 'TypeScript', monacoLang: 'typescript', templateKey: 'typescript' },
   { value: 'python', label: 'Python', monacoLang: 'python', templateKey: 'python' }
 ];
-
-// Format output results
-function formatOutput(value: any): string {
-  if (value === null) return 'null';
-  if (value === undefined) return 'undefined';
-  if (typeof value === 'string') return `"${value}"`;
-  if (typeof value === 'number') return `${value}`;
-  if (typeof value === 'boolean') return String(value);
-  if (Array.isArray(value)) {
-    return `[${value.map(formatOutput).join(',')}]`;
-  }
-  if (typeof value === 'object') {
-    try {
-      return JSON.stringify(value);
-    } catch {
-      return String(value);
-    }
-  }
-  return String(value);
-}
 
 interface CodeRunnerProps {
   problem: any;
@@ -91,6 +74,10 @@ interface CodeRunnerProps {
   onTraceOpened?: () => void;
   /** 生成过 AI 解法（与 drill 的曝光记录无关，普通题也要算辅助） */
   onAiSolutionUsed?: () => void;
+  /** 只有算法题页面传 true：工程题等其它用到编辑器的地方不显示测试用例面板 */
+  showTestcases?: boolean;
+  /** 「加入正式用例」成功后把新的 tests 交给页面，下一次 Submit 就会带上 */
+  onProblemTestsChanged?: (tests: Array<{ input: string; output: string }>) => void;
 }
 
 export default function CodeRunner({
@@ -103,6 +90,8 @@ export default function CodeRunner({
   cold = false,
   onTraceOpened,
   onAiSolutionUsed,
+  showTestcases = false,
+  onProblemTestsChanged,
 }: CodeRunnerProps) {
   const { t } = useTranslation();
   const { locale } = useI18n();
@@ -120,7 +109,7 @@ export default function CodeRunner({
   const { config: aiConfig } = useAiConfig();
   
   // WASM 执行器 hook
-  const { runTests: runWasmTests, traceExecution, runtimeStatus, preloadRuntime } = useWasmExecutor();
+  const { runTests: runWasmTests, runCustomCases, traceExecution, runtimeStatus, preloadRuntime } = useWasmExecutor();
 
   // 编辑器偏好与工程实战工作区共用一份，改一次两边都生效
   const [prefs, setPrefs] = useState<EditorPrefs>(DEFAULT_PREFS);
@@ -134,6 +123,7 @@ export default function CodeRunner({
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingRef = useRef<{ code: string; language: string } | null>(null);
   const runRef = useRef<() => void>(() => {});
+  const runCustomRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     setPrefs(loadEditorPrefs());
@@ -282,11 +272,14 @@ export default function CodeRunner({
   const [tracedSource, setTracedSource] = useState('');
   const [tracedLanguage, setTracedLanguage] = useState('javascript');
   const [tracedBreakpointCount, setTracedBreakpointCount] = useState(0);
+  /** 「调试这条用例」录的是自定义输入；重新录制时要沿用同一条 */
+  const [tracedInput, setTracedInput] = useState<string | undefined>(undefined);
 
-  const runTrace = async () => {
+  const runTrace = async (input?: string) => {
     onTraceOpened?.();
     setTracing(true);
     setTraceOpen(true);
+    setTracedInput(input);
     // 记下这次录制用的源码：录完之后编辑器里的代码还能继续改，
     // 高亮必须对着录制那一刻的版本，不然行号会对不上
     setTracedSource(code);
@@ -294,7 +287,7 @@ export default function CodeRunner({
     setTracedBreakpointCount(Object.keys(breakpointsRef.current).length);
     try {
       const outcome = await traceExecution(
-        problem, code, selectedLanguage, 0, Object.values(breakpointsRef.current)
+        problem, code, selectedLanguage, 0, Object.values(breakpointsRef.current), input
       );
       setTrace(outcome.trace);
     } catch (error: any) {
@@ -343,13 +336,34 @@ export default function CodeRunner({
 
   runRef.current = runTests;
 
-  // ⌘/Ctrl + Enter 运行，⌘/Ctrl + S 保存草稿
+  // 自定义用例：Run 只跑面板里的输入，不记统计、不推进 drill（不调用 onTestResult）
+  const codeRef = useRef(code);
+  codeRef.current = code;
+  const languageRef = useRef(selectedLanguage);
+  languageRef.current = selectedLanguage;
+  const problemRef = useRef(problem);
+  problemRef.current = problem;
+  const executeCustom = useCallback(
+    (cases: CustomCaseInput[]) =>
+      runCustomCases(problemRef.current, codeRef.current, languageRef.current, cases),
+    [runCustomCases]
+  );
+  const testcasesEnabled = showTestcases && !problem.drill;
+  const testcases = useTestcases({ problem, enabled: testcasesEnabled, execute: executeCustom });
+  const runtimeLoading = runtimeStatus[selectedLanguage as 'javascript' | 'typescript' | 'python'] === 'loading';
+  const customRunDisabled = isRunning || testcases.running || runtimeLoading;
+  runCustomRef.current = () => {
+    if (testcasesEnabled && !customRunDisabled) void testcases.run();
+  };
+
+  // ⌘/Ctrl + Enter 提交，⌘/Ctrl + ' 跑自定义用例，⌘/Ctrl + S 保存草稿
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey)) return;
 
       const target = event.target as HTMLElement | null;
-      const inMonaco = target?.closest('.monaco-editor');
+      // 用例输入框里也要能直接 Run / Submit，不必先点回编辑器
+      const inMonaco = target?.closest('.monaco-editor, [data-testcase-panel]');
       const typingElsewhere =
         !inMonaco &&
         target &&
@@ -359,6 +373,9 @@ export default function CodeRunner({
       if (event.key === 'Enter') {
         event.preventDefault();
         runRef.current();
+      } else if (event.key === "'") {
+        event.preventDefault();
+        runCustomRef.current();
       } else if (event.key === 's' || event.key === 'S') {
         event.preventDefault();
         flushDraft();
@@ -392,6 +409,7 @@ export default function CodeRunner({
 
     // 焦点在 Monaco 里时浏览器快捷键会被它吃掉，这里再绑一份
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => runRef.current());
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Quote, () => runCustomRef.current());
 
     const syncMarkers = () => {
       const errors = monaco.editor
@@ -824,20 +842,32 @@ export default function CodeRunner({
               w={130}
             />
             <Button
-              onClick={runTrace}
-              disabled={tracing || isRunning || runtimeStatus[selectedLanguage as 'javascript' | 'typescript' | 'python'] === 'loading'}
+              onClick={() => runTrace()}
+              disabled={tracing || isRunning || runtimeLoading}
               variant="default"
               leftSection={tracing ? <Loader size={14} /> : <IconBug size={15} />}
             >
               {tracing ? t('trace.running') : t('trace.button')}
             </Button>
+            {testcasesEnabled && (
+              <Tooltip label="⌘/Ctrl + '" position="bottom">
+                <Button
+                  onClick={() => void testcases.run()}
+                  disabled={customRunDisabled}
+                  variant="default"
+                  leftSection={testcases.running ? <Loader size={14} /> : <IconPlayerPlay size={15} />}
+                >
+                  {t('codeRunner.run')}
+                </Button>
+              </Tooltip>
+            )}
             <Tooltip label="⌘/Ctrl + Enter" position="bottom">
               <Button
                 onClick={runTests}
-                disabled={isRunning || runtimeStatus[selectedLanguage as 'javascript' | 'typescript' | 'python'] === 'loading'}
+                disabled={isRunning || runtimeLoading}
                 color="blue"
                 variant="filled"
-                leftSection={isRunning ? <Loader size={14} color="white" /> : <IconPlayerPlay size={15} />}
+                leftSection={isRunning ? <Loader size={14} color="white" /> : <IconSend size={15} />}
               >
                 {isRunning ? t('codeRunner.running') : t('codeRunner.submit')}
               </Button>
@@ -917,7 +947,7 @@ export default function CodeRunner({
           </Menu>
         </Group>
 
-        <div style={{ flex: 1, minHeight: '300px' }}>
+        <div style={{ flex: 1, minHeight: testcasesEnabled ? '120px' : '300px' }}>
           <Editor
             height="100%"
             path={`problem:///${problem.id}.${selectedLanguage}`}
@@ -975,6 +1005,17 @@ export default function CodeRunner({
             {t('editor.lineCol', { line: cursor.line, column: cursor.column })}
           </Text>
         </Group>
+
+        {testcasesEnabled && (
+          <TestcasePanel
+            problem={problem}
+            state={testcases}
+            language={selectedLanguage}
+            runDisabled={customRunDisabled || tracing}
+            onDebug={(input) => runTrace(input)}
+            onProblemTestsChanged={onProblemTestsChanged}
+          />
+        )}
       </Paper>
       
       {showResults && result && (
@@ -1019,8 +1060,13 @@ export default function CodeRunner({
               onRemove={(line) => toggleBreakpoint(line)}
             />
           </div>
+          {tracedInput !== undefined && (
+            <Text size="xs" c="dimmed">
+              {t('testcase.traceInput')} <Code>{tracedInput}</Code>
+            </Text>
+          )}
           <Group gap="xs">
-            <Button size="compact-xs" onClick={runTrace} loading={tracing}>
+            <Button size="compact-xs" onClick={() => runTrace(tracedInput)} loading={tracing}>
               {t('trace.rerecord')}
             </Button>
             <Text size="xs" c="dimmed">{t('trace.rerecordHint')}</Text>

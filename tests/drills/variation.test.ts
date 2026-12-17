@@ -91,6 +91,16 @@ describe('the AI variation validator', () => {
     }
   });
 
+  it('rejects labels other than reachable and shortest', async () => {
+    const draft = {
+      ...VALID_DRAFT,
+      tests: VALID_DRAFT.tests.map((t, i) => (i === 0 ? { ...t, label: '__proto__' } : t)),
+    };
+    const result = await validateDrillVariation(draft);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.some((e) => e.includes('label must be'))).toBe(true);
+  });
+
   it('rejects a candidate without labels', async () => {
     const draft = { ...VALID_DRAFT, tests: VALID_DRAFT.tests.map((t) => ({ input: t.input, output: t.output })) };
     const result = await validateDrillVariation(draft);

@@ -244,6 +244,9 @@ export async function validateDrillVariation(draft: VariationDraft): Promise<Var
             `2 <= n <= ${MAX_NODES}, at most ${MAX_EDGES} edges, node indices below n and weights 0..${MAX_WEIGHT}`
         );
       }
+      if (test?.label !== undefined && test.label !== 'reachable' && test.label !== 'shortest') {
+        errors.push(`test ${index + 1}: label must be "reachable" or "shortest" when present`);
+      }
       tests.push(test);
     });
   }

@@ -22,6 +22,16 @@ class TestRunner {
         description: "Runs every reference solution against its own test cases, through the app's own executor"
       },
       {
+        name: 'Add Problem Test',
+        file: 'tests/api/add-problem-test.test.ts',
+        description: 'Appending a reference-computed custom case to official tests; refusals leave the library untouched'
+      },
+      {
+        name: 'Problem Library',
+        file: 'tests/api/problem-library.test.ts',
+        description: 'Reading and writing both problem library copies with temp-file renames'
+      },
+      {
         name: 'Editor Drafts',
         file: 'tests/editor',
         description: 'Per-problem, per-language code draft persistence'
@@ -29,7 +39,7 @@ class TestRunner {
       {
         name: 'Custom Tests',
         file: 'tests/customTests',
-        description: 'Custom case execution, input validation, reference-computed expected values and per-problem case storage'
+        description: 'Custom case execution, input validation, reference-computed expected values, per-problem case storage and AI edge-case filtering'
       },
       {
         name: 'Review Queue',

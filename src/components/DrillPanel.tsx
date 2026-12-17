@@ -57,7 +57,10 @@ export default function DrillPanel({
   const { t } = useTranslation();
   const { locale } = useI18n();
   const [judgeBusy, setJudgeBusy] = useState(false);
-  const [judgeResult, setJudgeResult] = useState<BudgetJudgeResult | null>(null);
+  // 题目页在步骤之间跳转时复用同一个组件实例：结果记下所属步骤，换步后不显示上一步的结果
+  const runKey = `${drillId}:${stepId}`;
+  const [judgeRun, setJudgeRun] = useState<{ key: string; result: BudgetJudgeResult } | null>(null);
+  const judgeResult = judgeRun?.key === runKey ? judgeRun.result : null;
 
   const def = getDrillDefinition(drillId);
   if (!def) return null;
@@ -118,16 +121,19 @@ export default function DrillPanel({
         },
         budgetSteps
       );
-      setJudgeResult(result);
+      setJudgeRun({ key: runKey, result });
     } catch (error: any) {
-      setJudgeResult({
-        correct: false,
-        oracle: -1,
-        answer: null,
-        measured: 0,
-        limit: 0,
-        ok: false,
-        error: error?.message || String(error),
+      setJudgeRun({
+        key: runKey,
+        result: {
+          correct: false,
+          oracle: -1,
+          answer: null,
+          measured: 0,
+          limit: 0,
+          ok: false,
+          error: error?.message || String(error),
+        },
       });
     } finally {
       setJudgeBusy(false);

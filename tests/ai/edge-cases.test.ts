@@ -181,17 +181,15 @@ describe('/api/edge-cases', () => {
     expect(res.statusCode).toBe(405);
   });
 
-  it('turns a reply with no usable cases into an SSE error event', async () => {
+  it('returns an empty result with the dropped count when no case is usable', async () => {
     global.fetch = jest.fn().mockResolvedValue(
       modelReply(JSON.stringify({ cases: [{ input: '[1,2' }, { input: '[2,7,11,15],9' }, { input: '"s",1' }] }))
     ) as any;
 
     const res = await call({ problemId: 'two-sum', config: CONFIG });
     const events = collectEvents(res);
-    const error = events.find((event) => event.type === 'error');
-    expect(error.message).toMatch(/No usable edge cases.*3 rejected/);
-    expect(typeof error.details).toBe('string');
-    expect(events.find((event) => event.type === 'result')).toBeUndefined();
+    expect(events.find((event) => event.type === 'error')).toBeUndefined();
+    expect(events.find((event) => event.type === 'result')?.result).toEqual({ cases: [], dropped: 3 });
     expect(events.pop()).toEqual({ type: 'done' });
   });
 

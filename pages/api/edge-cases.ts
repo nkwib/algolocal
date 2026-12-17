@@ -86,14 +86,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           throw new StructuredStreamError('Failed to parse generated edge cases', generatedContent);
         }
 
-        const result = filterEdgeCases(problem, parsed, existingInputs);
-        if (result.cases.length === 0) {
-          throw new StructuredStreamError(
-            `No usable edge cases in the model reply (${result.dropped} rejected as invalid or duplicate)`,
-            generatedContent
-          );
-        }
-        return result;
+        // 一条都没留下也是正常结果：客户端按 cases/dropped 显示本地化提示
+        return filterEdgeCases(problem, parsed, existingInputs);
       },
     });
   } catch (error) {

@@ -1,7 +1,8 @@
 /**
  * AI 变体题目的验证与落库（PR3）。
  *
- * 格式只允许「题目数据」：title / description / examples / tests。
+ * 格式只允许「题目数据」：title / description / tests。
+ * 示例不收模型写的：从验证过的用例里挑出来，用 oracle 的值重新生成。
  * 模型永远不提供 runner、参考解法或评分代码：
  *   - template.js 由验证器合成（canonical 签名）；
  *   - solution.js 由验证器合成（它就是要写成 oracle 的那个 Dijkstra）；
@@ -22,7 +23,6 @@ export interface VariationDraft {
   title: { en: string; zh: string };
   difficulty?: string;
   description: { en: string; zh: string };
-  examples?: Array<{ input: string; output: string }>;
   tests: Array<{ input: string; output: string; label?: string }>;
 }
 
@@ -113,8 +113,16 @@ interface ParsedCase {
   end: number;
 }
 
-function isFiniteNumber(value: any): value is number {
-  return typeof value === 'number' && Number.isFinite(value);
+/**
+ * 候选用例的规模上限：oracle、错误做法和参考解法都会在验证时把每条用例跑一遍，
+ * 上限保证验证开销有界。权重限定为整数，期望值才能做精确相等比较。
+ */
+const MAX_NODES = 1000;
+const MAX_EDGES = 5000;
+const MAX_WEIGHT = 1_000_000;
+
+function isIntIn(value: unknown, min: number, max: number): value is number {
+  return Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 }
 
 function parseCase(raw: string): ParsedCase | null {
@@ -122,14 +130,18 @@ function parseCase(raw: string): ParsedCase | null {
     const args = parseTestInput(raw);
     if (!Array.isArray(args) || args.length !== 4) return null;
     const [n, edges, start, end] = args;
-    if (!isFiniteNumber(n) || !isFiniteNumber(start) || !isFiniteNumber(end)) return null;
-    if (!Number.isInteger(n) || n < 2) return null;
-    if (start < 0 || end < 0 || start >= n || end >= n) return null;
-    if (!Array.isArray(edges)) return null;
-    if (edges.some((e: any) => {
-      if (!Array.isArray(e) || e.length !== 3) return true;
-      return !e.slice(0, 3).every(isFiniteNumber) || e[0] < 0 || e[0] >= n || e[1] < 0 || e[1] >= n || e[2] < 0;
-    })) return null;
+    if (!isIntIn(n, 2, MAX_NODES)) return null;
+    if (!isIntIn(start, 0, n - 1) || !isIntIn(end, 0, n - 1)) return null;
+    if (!Array.isArray(edges) || edges.length > MAX_EDGES) return null;
+    const wellFormed = edges.every(
+      (e: unknown) =>
+        Array.isArray(e) &&
+        e.length === 3 &&
+        isIntIn(e[0], 0, n - 1) &&
+        isIntIn(e[1], 0, n - 1) &&
+        isIntIn(e[2], 0, MAX_WEIGHT)
+    );
+    if (!wellFormed) return null;
     return { n, edges: edges as Array<[number, number, number]>, start, end };
   } catch {
     return null;
@@ -163,6 +175,22 @@ async function labelOutcome(
     }
   }
   return { byLabel, allPassed };
+}
+
+/** 每个 label 取第一条用例做示例；调用前用例已经过 oracle 校验。 */
+function examplesFrom(
+  tests: Array<{ input: string; output: string; label?: string }>
+): Array<{ input: string; output: string }> {
+  const picked = ['shortest', 'reachable']
+    .map((label) => tests.find((t) => t.label === label))
+    .filter((t): t is { input: string; output: string; label?: string } => Boolean(t));
+  return picked.map((t) => {
+    const c = parseCase(t.input)!;
+    return {
+      input: `n = ${c.n}, edges = ${JSON.stringify(c.edges)}, start = ${c.start}, end = ${c.end}`,
+      output: String(oracleDistance(c.n, c.edges, c.start, c.end)),
+    };
+  });
 }
 
 export async function validateDrillVariation(draft: VariationDraft): Promise<VariationValidation> {
@@ -211,7 +239,10 @@ export async function validateDrillVariation(draft: VariationDraft): Promise<Var
         errors.push(`test ${index + 1}: output must be a JSON number`);
       }
       if (test.input && parseCase(test.input) === null) {
-        errors.push(`test ${index + 1}: input must parse as n, edges, start, end for the family`);
+        errors.push(
+          `test ${index + 1}: input must be "n, [[u,v,w],...], start, end" with integers, ` +
+            `2 <= n <= ${MAX_NODES}, at most ${MAX_EDGES} edges, node indices below n and weights 0..${MAX_WEIGHT}`
+        );
       }
       tests.push(test);
     });
@@ -265,7 +296,7 @@ export async function validateDrillVariation(draft: VariationDraft): Promise<Var
       difficulty: (draft.difficulty as 'Easy' | 'Medium' | 'Hard') || 'Medium',
       tags: ['graph', 'shortest-path'],
       description: draft.description,
-      examples: Array.isArray(draft.examples) ? draft.examples : [],
+      examples: examplesFrom(tests),
       template: { js: CANONICAL_TEMPLATE },
       solution: { js: CANONICAL_SOLUTION },
       tests,

@@ -2,7 +2,7 @@
  * 自适应练习的 AI 变体生成（PR3）。
  *
  * 与手动生成器 /api/generate-problem 不同，这里到手的不是成品：
- * 模型只产出「题目数据」（标题 / 描述 / 示例 / 用例），
+ * 模型只产出「题目数据」（标题 / 描述 / 用例），示例由验证器从用例生成，
  * runner、参考解法与期望值都由验证器合成或重算（src/lib/drills/oracle.ts）。
  * 任何验证失败都不会写题库，用户拿到的只有错误列表。
  * 请求体只包含目标技能的客观摘要，绝不发送历史记录或代码。
@@ -25,7 +25,8 @@ const SYSTEM_PROMPT = `You generate practice problem data for a shortest-path dr
 
 The problem family is fixed:
 - Function signature: shortestDistance(n, edges, start, end)
-- edges is a list of [u, v, w] triples; the graph is undirected; weights nonnegative
+- edges is a list of [u, v, w] triples; the graph is undirected; weights are nonnegative integers
+- Size limits: 2 <= n <= 1000, at most 5000 edges, weights at most 1000000
 - Return the smallest total weight from start to end, or -1 when no route exists
 - Test input format: "n, [[u,v,w],...], start, end" as a JSON-parsable list
 - Test output format: a JSON number (the shortest distance)
@@ -41,7 +42,6 @@ Exactly this JSON shape:
   "title": { "en": "English title", "zh": "中文标题" },
   "difficulty": "Easy|Medium|Hard",
   "description": { "en": "English problem statement", "zh": "中文题面" },
-  "examples": [ { "input": "human readable", "output": "human readable" } ],
   "tests": [ { "input": "4, [[0,1,5],[1,3,5],[0,2,1],[2,3,1]], 0, 3", "output": "2", "label": "shortest" } ]
 }
 

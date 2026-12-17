@@ -6,8 +6,8 @@
  *
  * 执行边界就是应用本身的执行边界：用户代码通过 useWasmExecutor
  * 的 executeCode 同款 new Function 沙箱运行，judge 把 edges 参数
- * 以**活引用**注入（不是 JSON 重建），每次整数下标读取和 length
- * 读取都计数。tests/drills/judge.test.ts 用 Bellman-Ford 和
+ * 以**活引用**注入（不是 JSON 重建），每次整数下标读取、length
+ * 读取以及属性描述符读取都计数。tests/drills/judge.test.ts 用 Bellman-Ford 和
  * Dijkstra 两种参考实现各跑一遍，断言 BF 超预算、Dijkstra 达标，
  * 全程零计时断言。
  */
@@ -110,14 +110,23 @@ export async function runBudgetJudge(code: string, seed: number): Promise<Budget
   const limit = budgetFor(spec.n, spec.m);
 
   let measured = 0;
+  const countRead = (prop: string | symbol) => {
+    if (prop === 'length' || (typeof prop === 'string' && /^\d+$/.test(prop))) measured += 1;
+  };
+  // 属性描述符里带着值：Object.getOwnPropertyDescriptors / Object.values 这类批量读取
+  // 不经过 get，必须在 getOwnPropertyDescriptor 上按元素计数。ownKeys 只暴露下标，按一次 length 计。
   const proxied = new Proxy(spec.edges, {
     get(target, prop, receiver) {
-      if (prop === 'length') {
-        measured += 1;
-      } else if (typeof prop === 'string' && /^\d+$/.test(prop)) {
-        measured += 1;
-      }
+      countRead(prop);
       return Reflect.get(target, prop, receiver);
+    },
+    getOwnPropertyDescriptor(target, prop) {
+      countRead(prop);
+      return Reflect.getOwnPropertyDescriptor(target, prop);
+    },
+    ownKeys(target) {
+      measured += 1;
+      return Reflect.ownKeys(target);
     },
   });
 

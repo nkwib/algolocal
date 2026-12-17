@@ -21,3 +21,4 @@ public/opslab/wasm_exec.js
 # 和 labkit / gpulab 的 wasm 一样是构建产物，不进仓库。
 # 注意**不要**顺手写成 public/llmlab/*：算子核 llmlab-kernels.wasm 是入库的。
 public/llmlab/pyodide/
+public/vendor/

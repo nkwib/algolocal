@@ -72,6 +72,9 @@ module.exports = {
     'public/llmlab/pyodide/pyodide.asm.wasm',
     'public/llmlab/pyodide/python_stdlib.zip',
     'public/llmlab/pyodide/pyodide-lock.json',
+    // 算法题的 TypeScript 编译器（node_modules/typescript 被下面排除了，浏览器只能用这份）
+    '!public/vendor/*',
+    'public/vendor/typescript.js',
     'problems/**/*',
     'projects/**/*',
     'locales/**/*',
@@ -157,6 +160,8 @@ module.exports = {
     'public/llmlab/pyodide/pyodide.asm.wasm',
     'public/llmlab/pyodide/python_stdlib.zip',
     'public/llmlab/pyodide/pyodide-lock.json',
+    // 九 MB 的编译器，和 Pyodide 一样别留在 asar 里整份读
+    'public/vendor/typescript.js',
     'public/icon.png',
     'public/favicon.ico'
   ],

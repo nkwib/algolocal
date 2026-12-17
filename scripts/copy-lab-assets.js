@@ -10,6 +10,7 @@
  *   public/labkit/  两个实验台共用的地基（tree-sitter 运行时、shell 语法）
  *   public/gpulab/  gpulab 专用（CUDA 语法）
  *   public/opslab/  opslab 专用（Go 编出来的多合一 CLI，不由这个脚本管）
+ *   public/vendor/  算法题的 TypeScript 编译器（Worker 里按需 importScripts）
  *
  * 注意：**新增一行就要同时改 electron-builder.config.js**。那边的
  * `files` 与 `asarUnpack` 都是逐个文件的白名单（理由见那个文件里的注释），
@@ -39,6 +40,12 @@ const ASSETS = [
   ['pyodide/pyodide.asm.wasm', 'llmlab/pyodide/pyodide.asm.wasm'],
   ['pyodide/python_stdlib.zip', 'llmlab/pyodide/python_stdlib.zip'],
   ['pyodide/pyodide-lock.json', 'llmlab/pyodide/pyodide-lock.json'],
+  /*
+   * 算法题的 TypeScript 编译器（同一份 Pyodide 也被算法题的 Python 复用）。
+   * 过去是从 CDN 拉的，断网就跑不了 TS。不静态打进 Worker：
+   * 九 MB 的编译器只有 TS 题和「调试」才用得上。
+   */
+  ['typescript/lib/typescript.js', 'vendor/typescript.js'],
 ];
 
 let copied = 0;

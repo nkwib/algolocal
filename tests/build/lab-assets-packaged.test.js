@@ -58,7 +58,7 @@ function expectedAssets() {
 
 /** 白名单里逐个列名的那些 public/ 资源 */
 function listedAssets(config) {
-  return [...config.matchAll(/'(public\/(?:labkit|gpulab|opslab|llmlab)\/[^']+)',/g)].map((m) => m[1]);
+  return [...config.matchAll(/'(public\/(?:labkit|gpulab|opslab|llmlab|vendor)\/[^']+)',/g)].map((m) => m[1]);
 }
 
 describe('实验台资源的打包白名单', () => {

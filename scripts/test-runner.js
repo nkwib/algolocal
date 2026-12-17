@@ -42,6 +42,13 @@ class TestRunner {
         description: 'Custom case execution, input validation, reference-computed expected values, per-problem case storage and AI edge-case filtering'
       },
       {
+        name: 'Problem Runner',
+        file: 'tests/execution',
+        description: 'Worker job handling, the per-run watchdog that terminates runaway code, main-thread fallback and the server-side reference sandbox',
+        // python.test.ts 用本地 Pyodide，它的 Node 路径要这个 flag
+        needsVmModules: true
+      },
+      {
         name: 'Review Queue',
         file: 'tests/review',
         description: 'Spaced re-solve queue and session planning: due patterns, vehicle problems and the new/review/variant split'

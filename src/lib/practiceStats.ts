@@ -40,6 +40,8 @@ export function savePracticeAttemptEvents(events: PracticeAttemptEvent[]) {
   if (typeof window === 'undefined') return;
   const next = Array.isArray(events) ? events.slice(-MAX_EVENTS) : [];
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  // storage 事件只在其它文档里触发；同一个窗口里靠自定义事件通知监听者。
+  window.dispatchEvent(new Event(PRACTICE_STATS_UPDATED_EVENT));
 }
 
 export function clearPracticeAttemptEvents() {

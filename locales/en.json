@@ -789,5 +789,14 @@
       "stretch-completed": "The stretch drill is complete. Keep the same discipline on fresh problems.",
       "resume": "Pick up where you left off."
     }
+  },
+  "review": {
+    "cardTitle": "Review queue",
+    "solveButton": "Re-solve",
+    "overdue": "{{days}}d overdue",
+    "lastFailed": "last attempt failed",
+    "empty": "No patterns due for review.",
+    "nextInDays": "Next review in {{days}}d.",
+    "hint": "Re-solve the least recently touched problem of a due pattern."
   }
 }

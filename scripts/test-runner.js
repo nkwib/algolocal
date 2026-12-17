@@ -27,6 +27,11 @@ class TestRunner {
         description: 'Per-problem, per-language code draft persistence'
       },
       {
+        name: 'Review Queue',
+        file: 'tests/review',
+        description: 'Spaced re-solve queue: due patterns and vehicle problems computed from local attempt events'
+      },
+      {
         name: 'AI Provider & Streaming',
         file: 'tests/ai',
         description: 'Model capability handling, provider selection and the chat streaming protocol'

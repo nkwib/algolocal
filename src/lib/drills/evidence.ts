@@ -17,10 +17,17 @@ export interface ProbeResult {
 /**
  * 一个 probe 最近的 eligible 结果：assisted === false 的尝试里 ts 最大的那一条。
  * 没有任何 unassisted 尝试时返回 null（该 probe 不计入证据）。
+ * 给了 afterTs 时只看严格晚于它的尝试（drill 完成之后，旧证据已经被这次完成回应过了）。
  */
-export function latestEligibleOutcome(step: DrillStepState | undefined): Record<string, boolean> | null {
+export function latestEligibleOutcome(
+  step: DrillStepState | undefined,
+  afterTs: string | null = null
+): Record<string, boolean> | null {
   if (!step || step.attempts.length === 0) return null;
-  const eligible: DrillAttempt[] = step.attempts.filter((a) => a.assisted === false);
+  const afterMs = afterTs ? Date.parse(afterTs) : NaN;
+  const eligible: DrillAttempt[] = step.attempts.filter(
+    (a) => a.assisted === false && (!Number.isFinite(afterMs) || Date.parse(a.ts) > afterMs)
+  );
   if (eligible.length === 0) return null;
   const latest = eligible.reduce((a, b) => (a.ts >= b.ts ? a : b));
   return latest.outcomes;

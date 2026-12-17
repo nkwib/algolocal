@@ -3,8 +3,10 @@
  *
  * PR2 规则（按顺序，命中即返回）：
  *   1. 目标 drill 在 24 小时内被跳过 -> skipped
- *   2. 同样的命名失败模式出现在两个不同的 probe 上 -> 具体诊断（remediation）
- *   3. 可靠的干净通过达到阈值（>=3 次、分布在 >=2 道不同的题）-> stretch
+ *   2. 同样的命名失败模式出现在两个不同的 probe 上 -> 具体诊断（remediation）；
+ *      remediation 完成后只看完成之后记录的 probe 结果
+ *   3. 可靠的干净通过达到阈值（>=3 次、分布在 >=2 道不同的题）且 stretch 未完成 -> stretch
+ *      （stretch 在 24 小时内被跳过 -> skipped）
  *   4. 只有一个 probe 出现该模式 -> 只提示话题（topic）
  *   5. 传统统计达到阈值且通过率低 -> 只提示话题（topic）
  *   6. 有 probe 失败但模式不重复或方向相反 -> 结果混杂（topic）
@@ -164,7 +166,12 @@ export function recommendDrill(
     .map((step) => ({
       stepId: step.id,
       problemId: step.problemId,
-      outcome: remedProgress ? latestEligibleOutcome(remedProgress.steps[step.id]) : null,
+      // remediation 完成后，完成之前的 probe 结果不再算证据：
+      // 否则粘性的旧失败（之后的通过都是 assisted）会让它永远被重新推荐。
+      // 完成之后新的干净失败仍然可以重新触发诊断。
+      outcome: remedProgress
+        ? latestEligibleOutcome(remedProgress.steps[step.id], remedProgress.completedAt)
+        : null,
     }));
 
   const matching = probeResults.filter(
@@ -233,8 +240,9 @@ export function recommendDrill(
     };
   }
 
-  // 3. 可靠的干净通过达到阈值 -> stretch（没有具体诊断时优先）。
-  if (stretchDef) {
+  // 3. 可靠的干净通过达到阈值、且 stretch 还没完成 -> stretch（没有具体诊断时优先）。
+  // stretch 的跳过只按住 stretch 本身，不挡后面的话题提示。
+  if (stretchDef && stretchReady && !stretchProgress?.completedAt) {
     if (skipActiveOf(stretchProgress, nowMs)) {
       return {
         kind: 'skipped',
@@ -244,15 +252,13 @@ export function recommendDrill(
         evidence: { ...evidence, nextAllowedAt: nextAllowedAtOf(stretchProgress) },
       };
     }
-    if (stretchReady) {
-      return {
-        kind: 'stretch',
-        drillId: stretchDef.id,
-        startStepId: startStepOf(stretchDef.id, stretchProgress),
-        reasonKey: 'stretch-ready',
-        evidence,
-      };
-    }
+    return {
+      kind: 'stretch',
+      drillId: stretchDef.id,
+      startStepId: startStepOf(stretchDef.id, stretchProgress),
+      reasonKey: 'stretch-ready',
+      evidence,
+    };
   }
 
   // 4. 一个 probe 只够提示话题。

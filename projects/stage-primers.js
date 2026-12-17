@@ -2491,7 +2491,7 @@ const primers = {
       ),
       p(
         'A language model processes integers rather than characters. A tokenizer converts between the two. Byte-level BPE starts with bytes from 0 to 255, then repeatedly merges the most frequent adjacent token pair.',
-        'Each merge is recorded in a merge table. Encoding applies that table in order, while decoding expands it in reverse. When pairs have the same count, this project chooses the pair whose first occurrence is earlier, so the same corpus always produces the same vocabulary.so the same corpus always produces the same vocabulary. The table is also a checkpoint artifact: the same corpus rerun produces the same merges, which is what lets a later run reproduce tokens exactly.'
+        'Each merge is recorded in a merge table. Encoding applies that table in order, while decoding expands it in reverse. When pairs have the same count, this project chooses the pair whose first occurrence is earlier, so the same corpus always produces the same vocabulary. The vocabulary size is 256 plus the number of merges, and because every byte already has a token, any input can be encoded without an unknown-token fallback.'
       )
     ),
     baselines: t(
@@ -2501,7 +2501,7 @@ const primers = {
       ),
       p(
         'A loss value becomes meaningful only when compared with a baseline. The uniform baseline gives every token the same probability, unigram uses individual token frequencies, and bigram also conditions on the previous token.',
-        'Cross-entropy is the mean negative log-probability of the correct token. Perplexity is exp(cross-entropy). The held-out set contains bigrams absent from training, so add-one smoothing prevents their probability from becoming zero.so add-one smoothing prevents their probability from becoming zero. The three baselines bound how much structure exists between tokens, so a trained model must beat the bigram number, not just the uniform one.'
+        'Cross-entropy is the mean negative log-probability of the correct token. Perplexity is exp(cross-entropy). The held-out set contains bigrams absent from training, so add-one smoothing prevents their probability from becoming zero. Uniform cross-entropy equals log(V) for a vocabulary of size V, so it is the ceiling any model must beat, and the bigram number is the bar that shows real use of context.'
       )
     ),
     'causal-attention': t(
@@ -2511,7 +2511,7 @@ const primers = {
       ),
       p(
         'Attention maps each position to a query, key, and value. Query-key dot products produce scores. After division by sqrt(head_dim) and softmax, the resulting weights are used to sum the values.',
-        'Causal attention lets position t read only positions 0 through t. Future positions must receive exactly zero probability, otherwise training can read the answer. The scale factor keeps larger head dimensions from pushing softmax into saturation.the scale factor keeps larger head dimensions from pushing softmax into saturation. The causal mask is constant per sequence and can be broadcast across heads and batches, but its shape must still line up with every attention computation.'
+        'Causal attention lets position t read only positions 0 through t. Future positions must receive exactly zero probability, otherwise training can read the answer. The scale factor keeps larger head dimensions from pushing softmax into saturation. In practice the mask sets future scores to negative infinity before softmax, so their exponentials are exactly zero rather than merely small.'
       )
     ),
     'multi-head-gqa': t(
@@ -2521,17 +2521,17 @@ const primers = {
       ),
       p(
         'Multi-head attention divides the model dimension into several heads. Each query head computes attention separately, then the outputs are joined. Different heads can learn different matching patterns.',
-        'GQA keeps more query heads while groups of them share one key and value head. This reduces K and V parameters and shrinks the KV cache during decoding. The main implementation risks are reshaping heads and mapping each query head to the correct KV head.The main implementation risks are reshaping heads and mapping each query head to the correct KV head. Splitting and rejoining heads must place values of the same size back in the same position, so explicit shape assertions catch most of these bugs before any gradient appears.'
+        'GQA keeps more query heads while groups of them share one key and value head. This reduces K and V parameters and shrinks the KV cache during decoding. The main implementation risks are reshaping heads and mapping each query head to the correct KV head. With 8 query heads and 2 KV heads, each KV head serves a group of 4 query heads. One KV head per query head is ordinary multi-head attention, and a single shared KV head is multi-query attention.'
       )
     ),
     rope: t(
       p(
         'RoPE 把 query 和 key 的相邻维度两两配对，再按位置旋转。两个位置旋转后的点积只与它们的位置差有关，因此注意力可以使用相对距离。',
-        'value 不参与旋转。旋转表通常预先计算，序列下标和绝对位置也要分开处理，这样带 KV cache 的解码才能继续使用正确角度。序列下标和绝对位置也要分开处理，这样带 KV cache 的解码才能继续使用正确角度。新位置使用自己的角度，旧缓存条目保持原样，两者拼在一起时点积仍然正确。'
+        'value 不参与旋转。旋转表通常预先计算，序列下标和绝对位置也要分开处理，这样带 KV cache 的解码才能继续使用正确角度。每一对维度按各自的频率旋转，靠前的维度转得快，靠后的转得慢。缓存里的 key 存的是旋转后的结果，新 token 只需按自己的位置计算角度。'
       ),
       p(
         'RoPE pairs adjacent query and key dimensions and rotates each pair by an angle based on position. The dot product between two rotated positions depends on their position difference, which gives attention relative-position information.',
-        'Values are not rotated. Rotation tables are normally precomputed, and sequence indices must stay separate from absolute positions so cached decoding continues with the correct angles.Values are not rotated. Rotation tables are normally precomputed, and sequence indices must stay separate from absolute positions so cached decoding continues with the correct angles. New positions use their own angles while old cache entries stay exactly as stored, and the dot products still line up when the two are combined.'
+        'Values are not rotated. Rotation tables are normally precomputed, and sequence indices must stay separate from absolute positions so cached decoding continues with the correct angles. Each pair rotates at its own frequency, falling geometrically from the first pair to the last, so early pairs turn quickly and resolve nearby positions while later pairs turn slowly and cover long distances. Cached keys are stored already rotated, so a new token only needs the angles for its own position.'
       )
     ),
     'rmsnorm-prenorm': t(
@@ -2541,7 +2541,7 @@ const primers = {
       ),
       p(
         'RMSNorm scales its input with x / sqrt(mean(x²) + eps), then applies a learned weight. It does not subtract the mean and has no bias, so adding a constant to every input value changes the output.',
-        'A pre-norm block uses x + f(norm(x)). The residual path remains an identity map, which gives gradients a direct route. Residual magnitude can still grow with depth, so this stage also scales each layer output by 1 / sqrt(2L).Residual magnitude can still grow with depth, so this stage also scales each layer output by 1 / sqrt(2L). Normalization is applied before every attention and feed-forward branch, so the order inside one block stays fixed even though the two branches differ.'
+        'A pre-norm block uses x + f(norm(x)). The residual path remains an identity map, which gives gradients a direct route. Residual magnitude can still grow with depth, so this stage also scales each layer output by 1 / sqrt(2L). The factor counts two residual branches per layer, attention and feed-forward, across L layers. Because pre-norm leaves the residual stream itself unnormalized, the model applies one final RMSNorm before the output projection.'
       )
     ),
     'swiglu-block': t(
@@ -2551,7 +2551,7 @@ const primers = {
       ),
       p(
         'A Transformer block has an attention branch and a feed-forward branch. Both use pre-norm and residual connections. The SwiGLU feed-forward path computes silu(xW1) * (xW2), then projects back to the model dimension with W3.',
-        'Assembly must preserve shapes, parameter registration, and residual order. When the branch weights are zero, the block should reduce to the identity function. That is a more direct structural check than watching the loss.That is a more direct structural check than watching the loss. With zeroed branch weights the block passes gradients end to end while contributing nothing, which separates assembly mistakes from training behavior.'
+        'Assembly must preserve shapes, parameter registration, and residual order. When the branch weights are zero, the block should reduce to the identity function. That is a more direct structural check than watching the loss. SwiGLU has three weight matrices instead of two, so its hidden width is usually set near 8/3 of the model dimension to keep the parameter count close to a standard 4x MLP.'
       )
     ),
     'sampling-kvcache': t(
@@ -2581,7 +2581,7 @@ const primers = {
       ),
       p(
         'An autograd engine schedules local backward functions. During the forward pass, each result records its parents and backward function. During the backward pass, the engine traverses that graph in reverse topological order.',
-        'A node may feed several downstream nodes, so its gradients must be accumulated before its backward function runs once. A diamond-shaped graph checks this behavior. The backward root must also be seeded with 1 because d(loss) / d(loss) = 1.The backward root must also be seeded with 1 because d(loss) / d(loss) = 1. A node reused by several downstream paths must be visited exactly once and have every incoming gradient summed, which is the exact situation a diamond-shaped graph forces.'
+        'A node may feed several downstream nodes, so its gradients must be accumulated before its backward function runs once. A diamond-shaped graph checks this behavior. The backward root must also be seeded with 1 because d(loss) / d(loss) = 1. A depth-first post-order walk from the loss, iterated in reverse, guarantees that every consumer of a node has finished before that node’s own backward runs.'
       )
     ),
     'model-backward': t(
@@ -2601,7 +2601,7 @@ const primers = {
       ),
       p(
         'AdamW keeps a first moment m of gradients and a second moment v of squared gradients for every parameter. Updates use m / sqrt(v), with factors of 1 - beta^t correcting the initial bias caused by starting both moments at zero.',
-        'Weight decay acts directly on parameters instead of entering the gradient, so v does not rescale it. One-dimensional parameters are normally excluded from decay. The moments and step count are persistent optimizer state and must survive across training steps.The moments and step count are persistent optimizer state and must survive across training steps. One-dimensional parameters normally skip weight decay, so norms and embeddings follow a slightly different schedule than matrices.'
+        'Weight decay acts directly on parameters instead of entering the gradient, so v does not rescale it. One-dimensional parameters are normally excluded from decay. The moments and step count are persistent optimizer state and must survive across training steps. The decay step is param -= lr * weight_decay * param, applied alongside the Adam update, and eps in the denominator keeps parameters with near-zero v from taking huge steps.'
       )
     ),
     'lr-schedule': t(
@@ -2611,7 +2611,7 @@ const primers = {
       ),
       p(
         'Training rarely uses a fixed learning rate. Warmup rises linearly from a small value to the peak so updates remain controlled near random initialization. Cosine decay then lowers the rate smoothly to a floor.',
-        'The two pieces must meet continuously. The implementation must also define whether step is counted before or after an update to avoid shifting the whole schedule by one. A nonzero floor keeps the final steps active.A nonzero floor keeps the final steps active. The schedule is part of training state, so reproducing it bit for bit is required for two runs with the same seed to reach the same weights.'
+        'The two pieces must meet continuously. The implementation must also define whether step is counted before or after an update to avoid shifting the whole schedule by one. A nonzero floor keeps the final steps active. Warmup matters most for adaptive optimizers such as AdamW, whose second-moment estimates are still noisy during the first steps, so early updates can be badly scaled.'
       )
     ),
     'grad-clip': t(
@@ -2631,7 +2631,7 @@ const primers = {
       ),
       p(
         'Training examples need a fixed length, while documents vary. Concatenating documents and cutting the stream into blocks reduces padding, provided that every document ends with EOS and its boundary is retained.',
-        'A normal causal mask blocks the future but still lets a later document read an earlier one. A block-diagonal mask must also block cross-document positions. Training and held-out data must be split by document before packing so one document cannot appear on both sides.Training and held-out data must be split by document before packing so one document cannot appear on both sides. After shuffling, packing must still replay identically so that a given document always lands in the same block, which keeps runs comparable.'
+        'A normal causal mask blocks the future but still lets a later document read an earlier one. A block-diagonal mask must also block cross-document positions. Training and held-out data must be split by document before packing so one document cannot appear on both sides. Each block holds block_size + 1 tokens so inputs and next-token targets come from one window shifted by one position. Packing leaves padding only at the end of the stream, while one document per block can waste 30% or more of positions.'
       )
     ),
     'pretraining-loop': t(
@@ -2641,7 +2641,7 @@ const primers = {
       ),
       p(
         'The pretraining loop follows a fixed order: fetch a batch, run forward, run backward, clip gradients, read the current learning rate, and update parameters. Evaluation uses held-out data under no_grad to avoid building an unused backward graph.',
-        'A falling training loss only shows that optimization is doing something. Held-out loss below the bigram baseline shows that the model uses context beyond the previous token. Two runs with the same seed should also produce the same curve and weights.Two runs with the same seed should also produce the same curve and weights. The number reported by the stage is therefore held-out loss against the bigram baseline under that same seed, not the training curve by itself.'
+        'A falling training loss only shows that optimization is doing something. Held-out loss below the bigram baseline shows that the model uses context beyond the previous token. Two runs with the same seed should also produce the same curve and weights. Gradients must also be cleared before each backward pass, because backward accumulates into existing gradients rather than overwriting them.'
       )
     ),
     'mixed-precision': t(
@@ -2681,7 +2681,7 @@ const primers = {
       ),
       p(
         'MoE replaces one dense feed-forward layer with several expert networks. A router sends each token to only a few experts, so total parameters can grow while compute per token stays roughly constant.',
-        'Selected routing weights must be normalized again. Each expert also has a capacity limit, and excess tokens are dropped. A load-balancing loss prevents most tokens from collapsing onto a few experts. Actual assignment counts are measurements, while routing probabilities provide gradients.Actual assignment counts are measurements, while routing probabilities provide gradients. The capacity counter is only a bookkeeping result after each forward pass; it is never a training signal.'
+        'Selected routing weights must be normalized again. Each expert also has a capacity limit, and excess tokens are dropped. A load-balancing loss prevents most tokens from collapsing onto a few experts. Actual assignment counts are measurements, while routing probabilities provide gradients. The top-k choice itself is not differentiable; gradients reach the router only through the weights of the selected experts and through the load-balancing loss.'
       )
     ),
     muon: t(
@@ -2701,17 +2701,17 @@ const primers = {
       ),
       p(
         'SFT still uses next-token cross-entropy, but only answer tokens contribute to the loss. The prompt provides context rather than a target to reproduce. Padding positions must also be excluded.',
-        'The mask start is easy to shift by one position. The first answer token is predicted from the position before it, so the mask must follow shifted target positions. Training and generation must also use the same chat template.Training and generation must also use the same chat template. Comparing the masked loss against an unmasked version shows how much of the sequence the model would otherwise be forced to reproduce.'
+        'The mask start is easy to shift by one position. The first answer token is predicted from the position before it, so the mask must follow shifted target positions. Training and generation must also use the same chat template. Masked positions are commonly given an ignore label, and the loss is averaged over answer tokens only, so a long prompt does not dilute the gradient.'
       )
     ),
     'data-mixture': t(
       p(
         '只用新任务继续训练，模型可能学会新能力却忘掉旧能力。数据配比把一部分旧任务样本混回 SFT batch，用新任务准确率和旧任务保留率一起选择比例。',
-        '混合过程必须准确且可重放。只检查新任务会偏向全用新数据，只检查旧任务则会偏向完全不训练。两项同时检查，才能判断配比是否合适。只检查新任务会偏向全用新数据，只检查旧任务则会偏向完全不训练。两项同时检查，才能判断配比是否合适。配比确定后，两边的评测指标都要在同样的数据顺序下记录，比较才不会受噪声干扰。'
+        '混合过程必须准确且可重放。只检查新任务会偏向全用新数据，只检查旧任务则会偏向完全不训练。两项同时检查，才能判断配比是否合适。准确指实际比例与设定值相差不超过 2%；可重放指同一个种子总给出相同顺序，这样不同配比才能在同样的数据上比较。'
       ),
       p(
         'Continuing training only on a new task can teach the new skill while erasing an old one. A data mixture returns some old-task examples to each SFT batch, and the ratio is chosen by measuring both new-task accuracy and old-task retention.',
-        'Mixing must be accurate and replayable. Checking only the new task favors using only new data, while checking only the old task favors doing no new training. Both measurements are needed to judge the ratio.Both measurements are needed to judge the ratio, and both should be recorded under the same data order so the comparison reflects retention rather than sampling noise.'
+        'Mixing must be accurate and replayable. Checking only the new task favors using only new data, while checking only the old task favors doing no new training. Both measurements are needed to judge the ratio. Accurate means the realized share stays within 2% of the requested ratio; replayable means the same seed always yields the same order, so candidate ratios are compared on identical data.'
       )
     ),
     'reward-model': t(
@@ -2721,7 +2721,7 @@ const primers = {
       ),
       p(
         'A reward model turns pairwise preferences into a trainable scalar score. A scalar head scores the chosen and rejected responses, then the loss uses P(chosen) = sigmoid(r_chosen - r_rejected).',
-        'The score must come from the final content token rather than padding. Pairwise accuracy checks ordering, while calibration error checks whether scores are overconfident. Reward models can exploit shortcuts such as length, so those confounders need separate monitoring.Reward models can exploit shortcuts such as length, so those confounders need separate monitoring. Shorter responses should not automatically score higher, so length is measured independently and reported next to accuracy.'
+        'The score must come from the final content token rather than padding. Pairwise accuracy checks ordering, while calibration error checks whether scores are overconfident. Reward models can exploit shortcuts such as length, so those confounders need separate monitoring. The loss depends only on the score difference, so adding a constant to every reward changes nothing, and absolute reward values carry no meaning by themselves.'
       )
     ),
     dpo: t(
@@ -2731,7 +2731,7 @@ const primers = {
       ),
       p(
         'DPO trains a policy directly from preference pairs without a separate reward model. It compares sequence log-probabilities from the policy and a frozen reference, using -log sigmoid(beta * (delta_chosen - delta_rejected)).',
-        'The reference only provides a baseline. It must run under no_grad and remain unchanged. Sequence log-probability is the sum over answer tokens, not their mean. The reference term limits policy drift, and KL checks whether training has moved too far.The reference term limits policy drift, and KL checks whether training has moved too far. The stage is verified by comparing the policy log-probability changes against that KL, which tracks exactly how much the model has shifted.'
+        'The reference only provides a baseline. It must run under no_grad and remain unchanged. Sequence log-probability is the sum over answer tokens, not their mean. The reference term limits policy drift, and KL checks whether training has moved too far. beta sets how tightly the policy is held to the reference: a small beta allows larger deviation, while a large beta keeps the policy close.'
       )
     ),
     'length-bias': t(
@@ -2781,7 +2781,7 @@ const primers = {
       ),
       p(
         'The final stage runs pretraining, SFT, and RLVR in one execution. Pretraining learns sequence structure, SFT uses an answer mask to learn the instruction format, and RLVR uses rule-based rewards to improve accuracy on verifiable tasks.',
-        'The focus is the handoff between phases. The SFT mask must survive, GRPO groups must remain correct, and the full pipeline must replay bit for bit under the same seed. There is no new algorithm here; the stage checks whether the earlier invariants hold together.There is no new algorithm here; the stage checks whether the earlier invariants hold together. The goal is one reproducible end-to-end run under a single seed, not a new record number.'
+        'The focus is the handoff between phases. The SFT mask must survive, GRPO groups must remain correct, and the full pipeline must replay bit for bit under the same seed. There is no new algorithm here; the stage checks whether the earlier invariants hold together. A failure in a later phase often traces back to an earlier handoff, such as a tokenizer or mask mismatch, so each phase’s output is checked before the next phase starts.'
       )
     ),
   },

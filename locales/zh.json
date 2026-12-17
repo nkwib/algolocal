@@ -724,5 +724,70 @@
         "understanding": "机制理解"
       }
     }
+  },
+  "drills": {
+    "cardTitle": "自适应练习",
+    "whyTitle": "为什么是这套练习？",
+    "buildButton": "生成我的下一个练习",
+    "startButton": "开始",
+    "continueButton": "继续",
+    "skipButton": "跳过这次推荐",
+    "resumeTitle": "进行中的练习",
+    "completedTitle": "练习已完成",
+    "completedAssisted": "迁移关在有辅助的情况下通过。",
+    "completedUnassisted": "迁移关在没有辅助的情况下通过。",
+    "solutionLocked": "参考解法在你完成第一次尝试后解锁。",
+    "hintLocked": "提示在你完成第一次尝试后解锁。",
+    "hintsTitle": "渐进式提示",
+    "hintNumber": "提示 {{n}}",
+    "revealHint": "解锁提示 {{n}}",
+    "hintNote": "使用提示后，之后的通过都会记为有辅助。",
+    "runToStart": "运行测试，为这一步记录一次尝试。",
+    "outcomeClean": "所有检查通过。",
+    "outcomeAssistedNote": "这次通过使用了辅助，因此记为有辅助。",
+    "outcomePatternMiss": "可达性通过、最短性失败：这次运行找到了一条路，但不是最短的那条。这正是这套练习要隔离的差别。",
+    "outcomeMixed": "一些检查失败了，但还不是这套练习瞄准的模式。结合结果面板再试一次。",
+    "transferMiss": "第一次尝试已记录为无辅助，但没有通过。参考解法现在解锁；这一步没有提示；之后的通过都会记为有辅助。可以在这里重试，或回到练习关。",
+    "transferPassed": "迁移关通过。",
+    "continueTo": "继续到{{name}}",
+    "stepOf3": "第 {{n}} / 3 步：{{name}}",
+    "stepShort": "{{n}}. {{name}}",
+    "stepName": {
+      "diagnose": "诊断",
+      "practice": "练习",
+      "transfer": "迁移"
+    },
+    "stretchBadge": "拓展",
+    "aiVariationButton": "用 AI 生成一个变体",
+    "aiVariationGenerating": "生成中...",
+    "aiVariationSuccess": "变体已保存：{{title}}",
+    "aiVariationOpen": "打开",
+    "judge": {
+      "gateTitle": "确定性预算",
+      "runButton": "运行预算检查",
+      "running": "运行中...",
+      "explain": "用固定种子现场生成一张大图，运行一次你的代码（JavaScript 或 TypeScript），只统计边数组被读取的次数。其它开销，例如扫描距离数组，不纳入计量。门槛是这个计数，永远不是墙钟时间。",
+      "resultOk": "在预算内：读取边 {{measured}} 次，上限 {{limit}}，答案正确。",
+      "resultOver": "超出预算：读取边 {{measured}} 次，上限 {{limit}}。",
+      "resultWrong": "答案与可信 oracle 不一致。",
+      "resultError": "无法运行：{{error}}",
+      "passedBadge": "预算已通过"
+    },
+    "label": {
+      "reachable": "可达性",
+      "shortest": "最短性"
+    },
+    "reason": {
+      "no-evidence": "证据还不够。这套练习先探测你的搜索是「找到了一条路」还是「找到了最短的路」。",
+      "one-probe-pattern": "在 {{pA}} 上，你最近一次干净的尝试找到了一条路，但不是最短的那条。单凭一个探测题还不能点名误区，所以这套练习会再探测一次。",
+      "legacy-topic": "历史记录显示最短路径练习需要加强（{{count}} 次中通过 {{passed}} 次），但没有逐条用例的数据，无法点名具体的错误。",
+      "mixed-pattern": "最近的结果比较混杂，还看不到可重复的模式。这套练习会一步一步探测差别。",
+      "probes-match": "在 {{pA}} 和 {{pB}} 上，你最近两次干净的尝试犯了同一个错误：每次都找到了有效的路，但不是最短的。第 1 步直接测试这个差别；第 2 步加入边的权重，第一条路就不再是最好的。",
+      "stretch-ready": "你已经能可靠地解决这类问题：{{passes}} 次无辅助通过、覆盖 {{distinct}} 道不同的题。先在小输入上建立正确基线，再让约束条件变大，用确定性的边扫描预算评分，绝不依赖计时。",
+      "skipped": "你跳过了这套练习，{{time}} 之后会再次出现。",
+      "no-drill-needed": "两个探测题都干净通过。目前已累积 {{passes}} / 3 次无辅助通过、覆盖 {{distinct}} 道题；继续积累，拓展练习就会解锁。",
+      "stretch-completed": "拓展练习已完成。用同样的纪律去解决新的题目。",
+      "resume": "接着上次的进度继续。"
+    }
   }
 }

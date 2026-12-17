@@ -26,6 +26,12 @@ import { AppHeader, HEADER_HEIGHT } from '../../src/components/AppHeader';
 import { CodeWithCopy } from '../../src/components/CodeWithCopy';
 import MarkdownRenderer from '../../src/components/MarkdownRenderer';
 import { appendPracticeAttemptEvent } from '../../src/lib/practiceStats';
+import DrillPanel from '../../src/components/DrillPanel';
+import { useDrillProgress } from '../../src/hooks/useDrillProgress';
+import { getDrillDefinition } from '../../src/lib/drills/definitions';
+import { hashCode } from '../../src/lib/drills/hash';
+import { recordAttempt, revealAid } from '../../src/lib/drills/store';
+import { aidsLocked } from '../../src/lib/drills/gating';
 
 const CodeRunner = dynamic(() => import('../../src/components/CodeRunner'), { ssr: false });
 const AIChatDialog = dynamic(() => import('../../src/components/AIChatDialog'), { ssr: false });
@@ -42,6 +48,19 @@ export default function ProblemPage() {
   const [testResult, setTestResult] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<string>('description');
   const [selectedSolutionIndex, setSelectedSolutionIndex] = useState<number>(0);
+  // Drill run summary: 每次运行后更新，供 DrillPanel 展示结果说明
+  const [drillRun, setDrillRun] = useState<any>(null);
+
+  // Drill 上下文：普通题目没有 drill 字段，下面的所有分支都自动失效
+  const drillMeta = problem?.drill as { drillId?: string; stepId?: string } | undefined;
+  const drillId = drillMeta?.drillId;
+  const drillStepId = drillMeta?.stepId;
+  const drillDef = drillId ? getDrillDefinition(drillId) : null;
+  const { progress: drillProgress } = useDrillProgress(drillId);
+  const drillStepIds = drillDef ? drillDef.steps.map((s) => s.id) : [];
+  const drillBudgetSteps = drillDef ? drillDef.steps.filter((s) => s.judge).map((s) => s.id) : [];
+  const drillStepState = drillDef && drillStepId ? drillProgress?.steps?.[drillStepId] : null;
+  const drillAidLocked = Boolean(drillDef && aidsLocked(drillStepState));
   
   // Track current code for AI chat context
   const [currentCode, setCurrentCode] = useState<string>('');
@@ -126,6 +145,10 @@ export default function ProblemPage() {
 
     fetchProblem();
   }, [id]);
+
+  useEffect(() => {
+    setDrillRun(null);
+  }, [id]);
   
   if (loading) {
     return (
@@ -194,12 +217,33 @@ export default function ProblemPage() {
       setActiveTab('results');
     }
 
-    // Record practice stats (client-side only)
     if (result && result.status !== 'running' && Array.isArray(result.results)) {
       const passedTests = typeof result.passed === 'number' ? result.passed : 0;
       const totalTests = typeof result.total === 'number' ? result.total : result.results.length;
       const allPassed = totalTests > 0 && passedTests === totalTests;
 
+      // Drill 题的运行只写 drill 进度，不写练习统计：
+      // 普通练习的 Stats 聚合保持不变
+      if (problem?.drill && drillDef && drillStepId && drillId) {
+        const outcomes: Record<string, boolean> = {};
+        (problem.tests || []).forEach((test: any, index: number) => {
+          const label = test?.label;
+          if (!label) return;
+          const passed = result.results[index]?.passed === true;
+          outcomes[label] = label in outcomes ? outcomes[label] && passed : passed;
+        });
+        recordAttempt(drillId, drillStepIds, drillStepId, {
+          codeHash: hashCode(currentCode || ''),
+          passedCases: passedTests,
+          totalCases: totalTests,
+          allPassed,
+          outcomes,
+        }, drillBudgetSteps);
+        setDrillRun({ outcomes, allPassed, passedCases: passedTests, totalCases: totalTests });
+        return;
+      }
+
+      // Record practice stats (client-side only)
       appendPracticeAttemptEvent({
         problemId: String(id),
         language: codeLanguage || 'javascript',
@@ -410,6 +454,18 @@ export default function ProblemPage() {
               </Group>
             </Paper>
             
+            {/* Drill shell: 只在 drill 题上渲染，普通题目保持不变 */}
+            {drillDef && drillId && drillStepId && (
+              <DrillPanel
+                drillId={drillId}
+                stepId={drillStepId}
+                progress={drillProgress}
+                latestRun={drillRun}
+                currentCode={currentCode}
+                codeLanguage={codeLanguage}
+              />
+            )}
+            
             {/* Tabs Container */}
             <div style={{ flex: 1, overflow: 'hidden' }}>
               <Tabs value={activeTab} onChange={(value) => value && setActiveTab(value)} style={{ height: '100%' }}>
@@ -488,13 +544,24 @@ export default function ProblemPage() {
                             style={{ minWidth: 200 }}
                           />
                         )}
+                        {drillAidLocked ? (
+                          <Text size="sm" c="dimmed">
+                            {t('drills.solutionLocked')}
+                          </Text>
+                        ) : (
                         <Button 
                           variant="light" 
                           size="sm"
-                          onClick={() => setShowSolution(!showSolution)}
+                          onClick={() => {
+                            if (problem?.drill && drillId && drillStepId) {
+                              revealAid(drillId, drillStepIds, drillStepId);
+                            }
+                            setShowSolution(!showSolution);
+                          }}
                         >
                           {showSolution ? t('problemPage.hideSolution') : t('problemPage.showSolution')}
                         </Button>
+                        )}
                       </Group>
                       
                       <Collapse expanded={showSolution}>
@@ -516,7 +583,7 @@ export default function ProblemPage() {
                         )}
                       </Collapse>
                       
-                      {!showSolution && (
+                      {!showSolution && !drillAidLocked && (
                         <Text size="sm" c="dimmed" ta="center" py="xl">
                           {t('problemPage.solutionHidden')}
                         </Text>
@@ -525,18 +592,29 @@ export default function ProblemPage() {
                   ) : problem.solution?.js ? (
                     <Paper p="lg" withBorder radius="lg">
                       <Group justify="flex-end" align="center" mb={15}>
+                        {drillAidLocked ? (
+                          <Text size="sm" c="dimmed">
+                            {t('drills.solutionLocked')}
+                          </Text>
+                        ) : (
                         <Button 
                           variant="light" 
                           size="sm"
-                          onClick={() => setShowSolution(!showSolution)}
+                          onClick={() => {
+                            if (problem?.drill && drillId && drillStepId) {
+                              revealAid(drillId, drillStepIds, drillStepId);
+                            }
+                            setShowSolution(!showSolution);
+                          }}
                         >
                           {showSolution ? t('problemPage.hideSolution') : t('problemPage.showSolution')}
                         </Button>
+                        )}
                       </Group>
                       <Collapse expanded={showSolution}>
                         <CodeWithCopy code={problem.solution.js} />
                       </Collapse>
-                      {!showSolution && (
+                      {!showSolution && !drillAidLocked && (
                         <Text size="sm" c="dimmed" ta="center" py="xl">
                           {t('problemPage.solutionHidden')}
                         </Text>
@@ -603,18 +681,31 @@ export default function ProblemPage() {
                 onTestResult={handleTestResult}
                 showResults={false}
                 onCodeChange={handleCodeChange}
+                disableAiSolution={drillAidLocked}
+                onAiAssistUsed={
+                  problem?.drill && drillId && drillStepId
+                    ? () => revealAid(drillId, drillStepIds, drillStepId)
+                    : undefined
+                }
               />
             </div>
           </div>
         </div>
       </AppShell.Main>
       
-      {/* AI Chat Dialog */}
-      <AIChatDialog 
-        problem={problem} 
-        currentCode={currentCode}
-        codeLanguage={codeLanguage}
-      />
+      {/* AI Chat Dialog: drill 步骤在首次尝试前锁定；打开即视为使用辅助（粘性曝光） */}
+      {!drillAidLocked && (
+        <AIChatDialog 
+          problem={problem} 
+          currentCode={currentCode}
+          codeLanguage={codeLanguage}
+          onOpen={
+            problem?.drill && drillId && drillStepId
+              ? () => revealAid(drillId, drillStepIds, drillStepId)
+              : undefined
+          }
+        />
+      )}
     </AppShell>
   );
 }

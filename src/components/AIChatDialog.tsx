@@ -16,9 +16,16 @@ interface AIChatDialogProps {
   };
   currentCode?: string;
   codeLanguage?: string;
+  /** 对话框实际被打开时回调：drill 页面据此记录粘性辅助曝光。 */
+  onOpen?: () => void;
 }
 
-export default function AIChatDialog({ problem, currentCode, codeLanguage }: AIChatDialogProps) {
+export default function AIChatDialog({
+  problem,
+  currentCode,
+  codeLanguage,
+  onOpen,
+}: AIChatDialogProps) {
   const { t } = useTranslation();
   const { locale } = useI18n();
   const { config } = useAiConfig();
@@ -69,7 +76,10 @@ export default function AIChatDialog({ problem, currentCode, codeLanguage }: AIC
           radius="xl"
           variant="filled"
           color="violet"
-          onClick={() => setOpened(true)}
+          onClick={() => {
+            setOpened(true);
+            onOpen?.();
+          }}
           style={{
             position: 'fixed',
             bottom: 24,

@@ -1933,5 +1933,329 @@
         "output": "-1"
       }
     ]
+  },
+  {
+    "id": "drill-sp-probe-route",
+    "title": {
+      "en": "Probe: reaching the target vs the shortest path",
+      "zh": "探测：到达目标 vs 最短路径"
+    },
+    "difficulty": "Easy",
+    "tags": [
+      "graph",
+      "shortest-path"
+    ],
+    "description": {
+      "en": "You are practising shortest paths on an **unweighted** graph. Every edge costs 1 hop.\n\nWrite a function `shortestDistance(n, edges, start, end)` that returns the smallest number of hops needed to go from `start` to `end`, or `-1` when there is no route.\n\n`edges` is a list of `[u, v]` pairs; the graph is undirected.\n\nThis problem separates two different abilities: noticing that a target is **reachable**, and finding the **shortest** route to it. A search that stops at the first route it finds will pass the first kind of case and fail the second.",
+      "zh": "这是一道关于**无权图**最短路径的练习，每条边花费 1 步。\n\n请实现函数 `shortestDistance(n, edges, start, end)`：返回从 `start` 到 `end` 的最少步数；没有路径时返回 `-1`。\n\n`edges` 是 `[u, v]` 的列表，图是无向的。\n\n这道题把两种不同的能力分开考察：发现目标「可以到达」，与找到「最短的」路线。停在第一条找到的路线上的搜索，会通过第一类用例、却在第二类用例上失败。"
+    },
+    "examples": [
+      {
+        "input": "n = 4, edges = [[0,2],[2,3],[0,1],[1,3]], start = 0, end = 3",
+        "output": "2"
+      },
+      {
+        "input": "n = 4, edges = [[0,1],[2,3]], start = 0, end = 3",
+        "output": "-1"
+      }
+    ],
+    "template": {
+      "js": "function shortestDistance(n, edges, start, end) {\n  // write your code here\n}\nmodule.exports = shortestDistance;"
+    },
+    "solution": {
+      "js": "function shortestDistance(n, edges, start, end) {\n  const adj = Array.from({ length: n }, () => []);\n  for (const [u, v] of edges) { adj[u].push(v); adj[v].push(u); }\n  const dist = new Array(n).fill(-1);\n  const queue = [start];\n  dist[start] = 0;\n  for (let head = 0; head < queue.length; head++) {\n    const u = queue[head];\n    if (u === end) break;\n    for (const v of adj[u]) {\n      if (dist[v] !== -1) continue;\n      dist[v] = dist[u] + 1;\n      queue.push(v);\n    }\n  }\n  return dist[end];\n}\nmodule.exports = shortestDistance;"
+    },
+    "tests": [
+      {
+        "input": "4, [[0,1],[2,3]], 0, 3",
+        "output": "-1",
+        "label": "reachable"
+      },
+      {
+        "input": "1, [], 0, 0",
+        "output": "0",
+        "label": "reachable"
+      },
+      {
+        "input": "4, [[0,2],[2,3],[0,1],[1,3]], 0, 3",
+        "output": "2",
+        "label": "reachable"
+      },
+      {
+        "input": "5, [[0,1],[0,4],[1,2],[1,3],[4,3],[2,4],[3,2]], 0, 3",
+        "output": "2",
+        "label": "shortest"
+      },
+      {
+        "input": "5, [[0,1],[1,2],[2,3],[2,4],[4,3],[0,4]], 0, 3",
+        "output": "2",
+        "label": "shortest"
+      }
+    ],
+    "drill": {
+      "drillId": "drill-sp-shortest-route",
+      "stepId": "diagnose",
+      "hiddenFromList": true
+    }
+  },
+  {
+    "id": "drill-sp-probe-weighted",
+    "title": {
+      "en": "Probe: shortest distance with edge weights",
+      "zh": "探测：带权边的最短距离"
+    },
+    "difficulty": "Medium",
+    "tags": [
+      "graph",
+      "shortest-path"
+    ],
+    "description": {
+      "en": "Same task as before, but now every edge has a **nonnegative weight**.\n\nWrite a function `shortestDistance(n, edges, start, end)` that returns the smallest total weight on a route from `start` to `end`, or `-1` when there is no route.\n\n`edges` is a list of `[u, v, w]` triples; the graph is undirected.\n\nThis step adds weights on purpose: the first route the search finds is no longer necessarily the best one. A search that returns the first route it discovers will pass the reachable cases and fail the shortest cases, exactly like the unweighted probe before.",
+      "zh": "任务与上一道相同，但每条边现在带**非负权重**。\n\n请实现函数 `shortestDistance(n, edges, start, end)`：返回从 `start` 到 `end` 的最小总权重；没有路径时返回 `-1`。\n\n`edges` 是 `[u, v, w]` 的列表，图是无向的。\n\n这一关特意加入权重：搜索到的第一条路不再一定是最好的一条。停在第一条路上的搜索法，会像上一关一样通过可达性用例、却在最短性用例上失败。"
+    },
+    "examples": [
+      {
+        "input": "n = 4, edges = [[0,1,5],[1,3,5],[0,2,1],[2,3,1]], start = 0, end = 3",
+        "output": "2"
+      },
+      {
+        "input": "n = 4, edges = [[0,1,2],[2,3,5]], start = 0, end = 3",
+        "output": "-1"
+      }
+    ],
+    "template": {
+      "js": "function shortestDistance(n, edges, start, end) {\n  // write your code here\n}\nmodule.exports = shortestDistance;"
+    },
+    "solution": {
+      "js": "function shortestDistance(n, edges, start, end) {\n  const adj = Array.from({ length: n }, () => []);\n  for (const [u, v, w] of edges) { adj[u].push([v, w]); adj[v].push([u, w]); }\n  const dist = new Array(n).fill(Infinity);\n  const done = new Array(n).fill(false);\n  dist[start] = 0;\n  for (let pass = 0; pass < n; pass++) {\n    let u = -1;\n    for (let i = 0; i < n; i++) {\n      if (!done[i] && (u === -1 || dist[i] < dist[u])) u = i;\n    }\n    if (u === -1 || dist[u] === Infinity) break;\n    done[u] = true;\n    if (u === end) break;\n    for (const [v, w] of adj[u]) {\n      if (dist[u] + w < dist[v]) dist[v] = dist[u] + w;\n    }\n  }\n  return dist[end] === Infinity ? -1 : dist[end];\n}\nmodule.exports = shortestDistance;"
+    },
+    "tests": [
+      {
+        "input": "4, [[0,1,2],[2,3,5]], 0, 3",
+        "output": "-1",
+        "label": "reachable"
+      },
+      {
+        "input": "3, [[0,1,1],[1,2,2]], 0, 2",
+        "output": "3",
+        "label": "reachable"
+      },
+      {
+        "input": "4, [[0,1,2],[1,3,3],[0,2,2],[2,3,3]], 0, 3",
+        "output": "5",
+        "label": "reachable"
+      },
+      {
+        "input": "4, [[0,1,5],[1,3,5],[0,2,1],[2,3,1]], 0, 3",
+        "output": "2",
+        "label": "shortest"
+      },
+      {
+        "input": "4, [[0,1,3],[1,3,3],[0,2,1],[2,3,4]], 0, 3",
+        "output": "5",
+        "label": "shortest"
+      }
+    ],
+    "drill": {
+      "drillId": "drill-sp-shortest-route",
+      "stepId": "practice",
+      "hiddenFromList": true
+    }
+  },
+  {
+    "id": "drill-sp-transfer-harbor",
+    "title": {
+      "en": "Transfer: harbor shuttle routes",
+      "zh": "迁移：港口的摆渡航线"
+    },
+    "difficulty": "Medium",
+    "tags": [
+      "graph",
+      "shortest-path"
+    ],
+    "description": {
+      "en": "You have not seen this harbor before: `n` piers connected by shuttle routes, each with a nonnegative cost.\n\nWrite a function `shortestDistance(n, edges, start, end)` that returns the cheapest total cost from pier `start` to pier `end`, or `-1` when no route exists.\n\n`edges` is a list of `[u, v, w]` triples; the graph is undirected.\n\nNo hints on this step. Work from what you learned in the two probes.",
+      "zh": "这是你从没见过的港口：`n` 个码头由摆渡航线相连，每条航线有非负的费用。\n\n请实现函数 `shortestDistance(n, edges, start, end)`：返回从 `start` 号码头到 `end` 号码头的最便宜总费用；没有航线时返回 `-1`。\n\n`edges` 是 `[u, v, w]` 的列表，图是无向的。\n\n这一关没有提示，用你在两个探测关里学到的东西直接作答。"
+    },
+    "examples": [
+      {
+        "input": "n = 5, edges = [[0,1,2],[1,4,6],[0,2,1],[2,3,1],[3,4,1]], start = 0, end = 4",
+        "output": "3"
+      }
+    ],
+    "template": {
+      "js": "function shortestDistance(n, edges, start, end) {\n  // write your code here\n}\nmodule.exports = shortestDistance;"
+    },
+    "solution": {
+      "js": "function shortestDistance(n, edges, start, end) {\n  const adj = Array.from({ length: n }, () => []);\n  for (const [u, v, w] of edges) { adj[u].push([v, w]); adj[v].push([u, w]); }\n  const dist = new Array(n).fill(Infinity);\n  const done = new Array(n).fill(false);\n  dist[start] = 0;\n  for (let pass = 0; pass < n; pass++) {\n    let u = -1;\n    for (let i = 0; i < n; i++) {\n      if (!done[i] && (u === -1 || dist[i] < dist[u])) u = i;\n    }\n    if (u === -1 || dist[u] === Infinity) break;\n    done[u] = true;\n    if (u === end) break;\n    for (const [v, w] of adj[u]) {\n      if (dist[u] + w < dist[v]) dist[v] = dist[u] + w;\n    }\n  }\n  return dist[end] === Infinity ? -1 : dist[end];\n}\nmodule.exports = shortestDistance;"
+    },
+    "tests": [
+      {
+        "input": "6, [[0,1,4],[0,2,2],[1,3,1],[2,3,3],[3,4,2],[4,5,1],[2,5,8]], 0, 5",
+        "output": "8"
+      },
+      {
+        "input": "5, [[0,1,2],[1,4,6],[0,2,1],[2,3,1],[3,4,1]], 0, 4",
+        "output": "3"
+      },
+      {
+        "input": "3, [[0,1,5],[1,2,3]], 2, 0",
+        "output": "8"
+      },
+      {
+        "input": "4, [[0,1,6]], 0, 3",
+        "output": "-1"
+      }
+    ],
+    "drill": {
+      "drillId": "drill-sp-shortest-route",
+      "stepId": "transfer",
+      "hiddenFromList": true
+    }
+  },
+  {
+    "id": "drill-sp-stretch-baseline",
+    "title": {
+      "en": "Baseline: shortest distance on small graphs",
+      "zh": "基线：小图上的最短距离"
+    },
+    "difficulty": "Easy",
+    "tags": [
+      "graph",
+      "shortest-path"
+    ],
+    "description": {
+      "en": "Baseline first, correctness only. Write `shortestDistance(n, edges, start, end)` returning the smallest total weight from `start` to `end`, or `-1` when no route exists. `edges` is a list of `[u, v, w]` triples; the graph is undirected.\n\nEvery input here is small (n <= 8). Any correct algorithm passes, even the slow ones. Get a clean baseline before the constraints move.",
+      "zh": "先建立基线，只考核正确性。请实现 `shortestDistance(n, edges, start, end)`：返回从 `start` 到 `end` 的最小总权重，没有路径时返回 `-1`。`edges` 是 `[u, v, w]` 的列表，图是无向的。\n\n这里的输入都很小（n <= 8），任何正确算法都能通过，哪怕它很慢。先拿到一个干净的基线，再让约束条件变化。"
+    },
+    "examples": [
+      {
+        "input": "n = 5, edges = [[0,1,2],[1,4,6],[0,2,1],[2,3,1],[3,4,1]], start = 0, end = 4",
+        "output": "3"
+      }
+    ],
+    "template": {
+      "js": "function shortestDistance(n, edges, start, end) {\n  // write your code here\n}\nmodule.exports = shortestDistance;"
+    },
+    "solution": {
+      "js": "function shortestDistance(n, edges, start, end) {\n  const adj = Array.from({ length: n }, () => []);\n  for (const [u, v, w] of edges) { adj[u].push([v, w]); adj[v].push([u, w]); }\n  const dist = new Array(n).fill(Infinity);\n  const done = new Array(n).fill(false);\n  dist[start] = 0;\n  for (let pass = 0; pass < n; pass++) {\n    let u = -1;\n    for (let i = 0; i < n; i++) {\n      if (!done[i] && (u === -1 || dist[i] < dist[u])) u = i;\n    }\n    if (u === -1 || dist[u] === Infinity) break;\n    done[u] = true;\n    if (u === end) break;\n    for (const [v, w] of adj[u]) {\n      if (dist[u] + w < dist[v]) dist[v] = dist[u] + w;\n    }\n  }\n  return dist[end] === Infinity ? -1 : dist[end];\n}\nmodule.exports = shortestDistance;"
+    },
+    "tests": [
+      {
+        "input": "5, [[0,1,2],[1,4,6],[0,2,1],[2,3,1],[3,4,1]], 0, 4",
+        "output": "3"
+      },
+      {
+        "input": "3, [[0,1,5],[1,2,3]], 2, 0",
+        "output": "8"
+      },
+      {
+        "input": "4, [[0,1,2],[2,3,5]], 0, 3",
+        "output": "-1"
+      },
+      {
+        "input": "4, [[0,1,1],[1,3,4],[0,2,2],[2,3,3],[0,3,9]], 0, 3",
+        "output": "5"
+      }
+    ],
+    "drill": {
+      "drillId": "drill-sp-stretch-constraints",
+      "stepId": "diagnose",
+      "hiddenFromList": true
+    }
+  },
+  {
+    "id": "drill-sp-stretch-budget",
+    "title": {
+      "en": "Same task, stretched scale, deterministic budget",
+      "zh": "同样的任务，放大的规模，确定性的预算"
+    },
+    "difficulty": "Medium",
+    "tags": [
+      "graph",
+      "shortest-path"
+    ],
+    "description": {
+      "en": "The task is unchanged, but scale now matters. Keep `shortestDistance(n, edges, start, end)` exactly as before.\n\nThe visible cases stay small so correctness always come first. Then run the budget check in the practice panel: it builds a large graph (n = 420) on the fly with a fixed seed, runs your code once, and counts how many times your function reads the edges array. The gate is that deterministic count, not the wall clock: reading all edges once per node will overshoot the budget even on fast machines.\n\nOnly reads of the edges array are metered; other computation (scanning distance arrays, queue operations) is not counted.\n\nPassing means: the visible cases all pass AND the budget check reports a correct answer within budget.",
+      "zh": "任务不变，但现在规模真的重要。函数签名保持 `shortestDistance(n, edges, start, end)`。\n\n可见用例依然很小，正确性永远是第一关。之后在练习面板里运行预算检查：它会用固定种子即时生成大图（n = 420），运行一次你的代码，并统计你的函数读取边数组的次数。门槛是这个确定性计数，而不是墙钟时间：每个节点全扫一遍边的算法，在再快的机器上也会超预算。\n\n只统计边数组的读取；其它开销（扫描距离数组、队列操作）不纳入计量。\n\n通过 = 可见用例全部通过，且预算检查报告的答案正确、计数在预算内。"
+    },
+    "examples": [
+      {
+        "input": "n = 4, edges = [[0,1,5],[1,3,5],[0,2,1],[2,3,1]], start = 0, end = 3",
+        "output": "2"
+      }
+    ],
+    "template": {
+      "js": "function shortestDistance(n, edges, start, end) {\n  // write your code here\n}\nmodule.exports = shortestDistance;"
+    },
+    "solution": {
+      "js": "function shortestDistance(n, edges, start, end) {\n  const adj = Array.from({ length: n }, () => []);\n  for (const [u, v, w] of edges) { adj[u].push([v, w]); adj[v].push([u, w]); }\n  const dist = new Array(n).fill(Infinity);\n  const done = new Array(n).fill(false);\n  dist[start] = 0;\n  for (let pass = 0; pass < n; pass++) {\n    let u = -1;\n    for (let i = 0; i < n; i++) {\n      if (!done[i] && (u === -1 || dist[i] < dist[u])) u = i;\n    }\n    if (u === -1 || dist[u] === Infinity) break;\n    done[u] = true;\n    if (u === end) break;\n    for (const [v, w] of adj[u]) {\n      if (dist[u] + w < dist[v]) dist[v] = dist[u] + w;\n    }\n  }\n  return dist[end] === Infinity ? -1 : dist[end];\n}\nmodule.exports = shortestDistance;"
+    },
+    "tests": [
+      {
+        "input": "4, [[0,1,5],[1,3,5],[0,2,1],[2,3,1]], 0, 3",
+        "output": "2"
+      },
+      {
+        "input": "5, [[0,1,4],[1,2,4],[2,3,4],[3,4,4],[0,2,1],[1,3,1],[2,4,1]], 0, 4",
+        "output": "2"
+      },
+      {
+        "input": "3, [[0,1,7]], 0, 2",
+        "output": "-1"
+      }
+    ],
+    "drill": {
+      "drillId": "drill-sp-stretch-constraints",
+      "stepId": "practice",
+      "hiddenFromList": true
+    }
+  },
+  {
+    "id": "drill-sp-stretch-transfer",
+    "title": {
+      "en": "Transfer: a new port at the same scale",
+      "zh": "迁移：同等规模的新港口"
+    },
+    "difficulty": "Medium",
+    "tags": [
+      "graph",
+      "shortest-path"
+    ],
+    "description": {
+      "en": "A new layout you have not seen, at the scale that matters. Keep `shortestDistance(n, edges, start, end)`.\n\nSame rules as the practice step, and no hints here: visible small cases must all pass, and the budget check on the unseen large graph must return the correct answer within the same deterministic budget. Only reads of the edges array are metered.",
+      "zh": "一个你没见过的新布局，一模一样的规模。函数签名保持 `shortestDistance(n, edges, start, end)`。\n\n规则与练习关相同，而且这一关没有提示：可见的小用例必须全部通过，未见过的大图预算检查也必须在同样的确定性预算内给出正确答案。只统计边数组的读取。"
+    },
+    "examples": [
+      {
+        "input": "n = 6, edges = [[0,1,4],[0,2,2],[1,3,1],[2,3,3],[3,4,2],[4,5,1],[2,5,8]], start = 0, end = 5",
+        "output": "8"
+      }
+    ],
+    "template": {
+      "js": "function shortestDistance(n, edges, start, end) {\n  // write your code here\n}\nmodule.exports = shortestDistance;"
+    },
+    "solution": {
+      "js": "function shortestDistance(n, edges, start, end) {\n  const adj = Array.from({ length: n }, () => []);\n  for (const [u, v, w] of edges) { adj[u].push([v, w]); adj[v].push([u, w]); }\n  const dist = new Array(n).fill(Infinity);\n  const done = new Array(n).fill(false);\n  dist[start] = 0;\n  for (let pass = 0; pass < n; pass++) {\n    let u = -1;\n    for (let i = 0; i < n; i++) {\n      if (!done[i] && (u === -1 || dist[i] < dist[u])) u = i;\n    }\n    if (u === -1 || dist[u] === Infinity) break;\n    done[u] = true;\n    if (u === end) break;\n    for (const [v, w] of adj[u]) {\n      if (dist[u] + w < dist[v]) dist[v] = dist[u] + w;\n    }\n  }\n  return dist[end] === Infinity ? -1 : dist[end];\n}\nmodule.exports = shortestDistance;"
+    },
+    "tests": [
+      {
+        "input": "6, [[0,1,4],[0,2,2],[1,3,1],[2,3,3],[3,4,2],[4,5,1],[2,5,8]], 0, 5",
+        "output": "8"
+      },
+      {
+        "input": "5, [[0,1,3],[1,4,2],[0,3,2],[3,4,4],[0,4,10]], 0, 4",
+        "output": "5"
+      },
+      {
+        "input": "4, [[0,1,1],[1,2,1]], 0, 3",
+        "output": "-1"
+      }
+    ],
+    "drill": {
+      "drillId": "drill-sp-stretch-constraints",
+      "stepId": "transfer",
+      "hiddenFromList": true
+    }
   }
 ]

@@ -724,5 +724,70 @@
         "understanding": "Understanding"
       }
     }
+  },
+  "drills": {
+    "cardTitle": "Adaptive drill",
+    "whyTitle": "Why this drill?",
+    "buildButton": "Build my next drill",
+    "startButton": "Start",
+    "continueButton": "Continue",
+    "skipButton": "Skip this offer",
+    "resumeTitle": "Drill in progress",
+    "completedTitle": "Drill completed",
+    "completedAssisted": "Transfer passed with assistance.",
+    "completedUnassisted": "Transfer passed without assistance.",
+    "solutionLocked": "The reference solution unlocks after your first attempt.",
+    "hintLocked": "Hints unlock after your first attempt.",
+    "hintsTitle": "Progressive hints",
+    "hintNumber": "Hint {{n}}",
+    "revealHint": "Reveal hint {{n}}",
+    "hintNote": "Using a hint marks later passes as assisted.",
+    "runToStart": "Run the tests to record an attempt for this step.",
+    "outcomeClean": "All checks passed.",
+    "outcomeAssistedNote": "This pass used assistance, so it is recorded as assisted.",
+    "outcomePatternMiss": "Reachable passed, shortest failed: this run found a route, but not the shortest one. That is the difference this drill isolates.",
+    "outcomeMixed": "Some checks failed, but the pattern is not the one this drill targets yet. Keep the results in view and try again.",
+    "transferMiss": "First attempt recorded as unassisted, but it missed. The reference solution is now unlocked; there are no hints on this step; any later pass counts as assisted. Retry here, or go back to the practice step.",
+    "transferPassed": "Transfer passed.",
+    "continueTo": "Continue to {{name}}",
+    "stepOf3": "Step {{n}} of 3: {{name}}",
+    "stepShort": "{{n}}. {{name}}",
+    "stepName": {
+      "diagnose": "Diagnose",
+      "practice": "Practice",
+      "transfer": "Transfer"
+    },
+    "stretchBadge": "Stretch",
+    "aiVariationButton": "Try an AI variation",
+    "aiVariationGenerating": "Generating...",
+    "aiVariationSuccess": "Variation saved: {{title}}",
+    "aiVariationOpen": "Open it",
+    "judge": {
+      "gateTitle": "Deterministic budget",
+      "runButton": "Run the budget check",
+      "running": "Running...",
+      "explain": "Builds a large graph on the fly with a fixed seed, runs your code once (JavaScript or TypeScript), and counts reads of the edges array only. Other work, such as scanning distance arrays, is not metered. The gate is that count, never the wall clock.",
+      "resultOk": "Within budget: {{measured}} edge reads, limit {{limit}}, answer correct.",
+      "resultOver": "Over budget: {{measured}} edge reads, limit {{limit}}.",
+      "resultWrong": "Answer differs from the trusted oracle.",
+      "resultError": "Could not run: {{error}}",
+      "passedBadge": "Budget passed"
+    },
+    "label": {
+      "reachable": "Reachable",
+      "shortest": "Shortest"
+    },
+    "reason": {
+      "no-evidence": "Not enough evidence yet. This drill starts by probing whether your search finds a route at all, or the shortest one.",
+      "one-probe-pattern": "On {{pA}} your latest clean attempt found a route but not the shortest one. One probe is not enough to name a misconception, so the drill probes it again.",
+      "legacy-topic": "Your history suggests shortest-path practice needs work ({{passed}} of {{count}} runs passed), but there is not enough per-test data to name a specific error.",
+      "mixed-pattern": "Your recent results are mixed, so no repeatable pattern is visible yet. The drill probes the difference step by step.",
+      "probes-match": "On {{pA}} and {{pB}} your latest clean attempts made the same mistake: a valid route each time, but not the shortest one. Step 1 tests that difference directly; step 2 adds edge weights so the first route is no longer the best.",
+      "stretch-ready": "You solve these reliably: {{passes}} unassisted passes across {{distinct}} distinct problems. Start with a correct baseline on small inputs, then keep the same task when the constraints grow, graded by a deterministic edge-scan budget, never by timing.",
+      "skipped": "You skipped this drill. It comes back after {{time}}.",
+      "no-drill-needed": "Both probes pass cleanly. {{passes}} of 3 unassisted passes across {{distinct}} problems so far; keep going and a stretch will unlock.",
+      "stretch-completed": "The stretch drill is complete. Keep the same discipline on fresh problems.",
+      "resume": "Pick up where you left off."
+    }
   }
 }

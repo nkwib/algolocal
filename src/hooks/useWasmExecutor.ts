@@ -164,9 +164,12 @@ async function loadTypeScript(): Promise<any> {
 }
 
 /**
- * 将 TypeScript 代码转译为 JavaScript
+ * 将 TypeScript 代码转译为 JavaScript。
+ *
+ * 导出给 drill 的确定性 judge 用：judge 的执行边界只接受 JS，
+ * TypeScript 学习者先在这里转译，再交给 runBudgetJudge。
  */
-async function transpileTypeScript(code: string): Promise<string> {
+export async function transpileTypeScript(code: string): Promise<string> {
   const ts = await loadTypeScript();
   
   const result = ts.transpileModule(code, {

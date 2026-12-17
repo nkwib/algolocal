@@ -27885,7 +27885,7 @@
         },
         "primer": {
           "zh": "语言模型处理的是整数，不是字符。分词器负责在两者之间转换。字节级 BPE 先把文本编码成 0 到 255 的字节，再反复合并最常见的相邻 token。\n\n每次合并都会写进 merge 表。编码必须按表中顺序应用合并，解码则倒序展开。出现频次相同的候选时，本项目选择第一次出现位置更靠前的那一对，这样相同语料总会得到相同词表。",
-          "en": "A language model processes integers rather than characters. A tokenizer converts between the two. Byte-level BPE starts with bytes from 0 to 255, then repeatedly merges the most frequent adjacent token pair.\n\nEach merge is recorded in a merge table. Encoding applies that table in order, while decoding expands it in reverse. When pairs have the same count, this project chooses the pair whose first occurrence is earlier, so the same corpus always produces the same vocabulary."
+          "en": "A language model processes integers rather than characters. A tokenizer converts between the two. Byte-level BPE starts with bytes from 0 to 255, then repeatedly merges the most frequent adjacent token pair.\n\nEach merge is recorded in a merge table. Encoding applies that table in order, while decoding expands it in reverse. When pairs have the same count, this project chooses the pair whose first occurrence is earlier, so the same corpus always produces the same vocabulary.so the same corpus always produces the same vocabulary. The table is also a checkpoint artifact: the same corpus rerun produces the same merges, which is what lets a later run reproduce tokens exactly."
         }
       },
       {
@@ -27967,7 +27967,7 @@
         },
         "primer": {
           "zh": "loss 的数值只有和基线比较才有意义。均匀基线给每个 token 相同概率，unigram 只使用单个 token 的频率，bigram 再多看前一个 token。\n\n交叉熵是正确 token 的负对数概率的平均值，困惑度是 exp(交叉熵)。留出集中会出现训练集没有见过的 bigram，因此需要加一平滑，避免概率变成 0。",
-          "en": "A loss value becomes meaningful only when compared with a baseline. The uniform baseline gives every token the same probability, unigram uses individual token frequencies, and bigram also conditions on the previous token.\n\nCross-entropy is the mean negative log-probability of the correct token. Perplexity is exp(cross-entropy). The held-out set contains bigrams absent from training, so add-one smoothing prevents their probability from becoming zero."
+          "en": "A loss value becomes meaningful only when compared with a baseline. The uniform baseline gives every token the same probability, unigram uses individual token frequencies, and bigram also conditions on the previous token.\n\nCross-entropy is the mean negative log-probability of the correct token. Perplexity is exp(cross-entropy). The held-out set contains bigrams absent from training, so add-one smoothing prevents their probability from becoming zero.so add-one smoothing prevents their probability from becoming zero. The three baselines bound how much structure exists between tokens, so a trained model must beat the bigram number, not just the uniform one."
         }
       },
       {
@@ -28090,7 +28090,7 @@
         },
         "primer": {
           "zh": "注意力先把每个位置映射成 query、key 和 value。query 与 key 的点积得到分数，分数除以 sqrt(head_dim) 后经过 softmax，再用得到的权重对 value 求和。\n\n因果注意力只允许位置 t 读取 0 到 t。未来位置必须得到精确的 0 概率，否则模型训练时会偷看答案。缩放项则避免点积随维度增大后让 softmax 过早饱和。",
-          "en": "Attention maps each position to a query, key, and value. Query-key dot products produce scores. After division by sqrt(head_dim) and softmax, the resulting weights are used to sum the values.\n\nCausal attention lets position t read only positions 0 through t. Future positions must receive exactly zero probability, otherwise training can read the answer. The scale factor keeps larger head dimensions from pushing softmax into saturation."
+          "en": "Attention maps each position to a query, key, and value. Query-key dot products produce scores. After division by sqrt(head_dim) and softmax, the resulting weights are used to sum the values.\n\nCausal attention lets position t read only positions 0 through t. Future positions must receive exactly zero probability, otherwise training can read the answer. The scale factor keeps larger head dimensions from pushing softmax into saturation.the scale factor keeps larger head dimensions from pushing softmax into saturation. The causal mask is constant per sequence and can be broadcast across heads and batches, but its shape must still line up with every attention computation."
         }
       },
       {
@@ -28214,7 +28214,7 @@
         },
         "primer": {
           "zh": "多头注意力把模型维度分成多个 head。每个 query head 单独计算注意力，最后再把结果拼回去。不同 head 可以学习不同的匹配方式。\n\nGQA 保留较多 query head，但让几组 query 共用同一组 key 和 value。这样能减少 K、V 参数和解码时的 KV cache。实现时最容易错的是 head 的 reshape，以及 query head 到 KV head 的分组关系。",
-          "en": "Multi-head attention divides the model dimension into several heads. Each query head computes attention separately, then the outputs are joined. Different heads can learn different matching patterns.\n\nGQA keeps more query heads while groups of them share one key and value head. This reduces K and V parameters and shrinks the KV cache during decoding. The main implementation risks are reshaping heads and mapping each query head to the correct KV head."
+          "en": "Multi-head attention divides the model dimension into several heads. Each query head computes attention separately, then the outputs are joined. Different heads can learn different matching patterns.\n\nGQA keeps more query heads while groups of them share one key and value head. This reduces K and V parameters and shrinks the KV cache during decoding. The main implementation risks are reshaping heads and mapping each query head to the correct KV head.The main implementation risks are reshaping heads and mapping each query head to the correct KV head. Splitting and rejoining heads must place values of the same size back in the same position, so explicit shape assertions catch most of these bugs before any gradient appears."
         }
       },
       {
@@ -28333,8 +28333,8 @@
           "en": "`base` sets how long the lowest frequency can cover. 10000 comes from the original\npaper and suits a few thousand tokens; reaching a hundred thousand **takes more than\nextrapolation**. Current practice is `YaRN` / `NTK-aware` scaling — enlarge the base\nand fine-tune briefly — and nearly every long-context model in 2026 ships one.\n\nAnother spreading technique is `QK-norm`: RMSNorm q and k before computing scores.\nIt stabilises attention entropy early in training and became standard for many models\nafter Gemma 2. Note it conflicts with MLA, where q/k exist only in compressed form —\nthe same trade-off stage 4's extension mentions.\n"
         },
         "primer": {
-          "zh": "RoPE 把 query 和 key 的相邻维度两两配对，再按位置旋转。两个位置旋转后的点积只与它们的位置差有关，因此注意力可以使用相对距离。\n\nvalue 不参与旋转。旋转表通常预先计算，序列下标和绝对位置也要分开处理，这样带 KV cache 的解码才能继续使用正确角度。",
-          "en": "RoPE pairs adjacent query and key dimensions and rotates each pair by an angle based on position. The dot product between two rotated positions depends on their position difference, which gives attention relative-position information.\n\nValues are not rotated. Rotation tables are normally precomputed, and sequence indices must stay separate from absolute positions so cached decoding continues with the correct angles."
+          "zh": "RoPE 把 query 和 key 的相邻维度两两配对，再按位置旋转。两个位置旋转后的点积只与它们的位置差有关，因此注意力可以使用相对距离。\n\nvalue 不参与旋转。旋转表通常预先计算，序列下标和绝对位置也要分开处理，这样带 KV cache 的解码才能继续使用正确角度。序列下标和绝对位置也要分开处理，这样带 KV cache 的解码才能继续使用正确角度。新位置使用自己的角度，旧缓存条目保持原样，两者拼在一起时点积仍然正确。",
+          "en": "RoPE pairs adjacent query and key dimensions and rotates each pair by an angle based on position. The dot product between two rotated positions depends on their position difference, which gives attention relative-position information.\n\nValues are not rotated. Rotation tables are normally precomputed, and sequence indices must stay separate from absolute positions so cached decoding continues with the correct angles.Values are not rotated. Rotation tables are normally precomputed, and sequence indices must stay separate from absolute positions so cached decoding continues with the correct angles. New positions use their own angles while old cache entries stay exactly as stored, and the dot products still line up when the two are combined."
         }
       },
       {
@@ -28455,7 +28455,7 @@
         },
         "primer": {
           "zh": "RMSNorm 用 x / sqrt(mean(x²) + eps) 把输入缩放到稳定范围，再乘一个可学习的 weight。它不减均值，也没有 bias，所以给输入整体加常数时，输出会发生变化。\n\npre-norm block 使用 x + f(norm(x))。残差支路保持为恒等映射，梯度可以直接通过。层数增加时，残差量级仍会累积，因此本关再用 1 / sqrt(2L) 缩放每层输出。",
-          "en": "RMSNorm scales its input with x / sqrt(mean(x²) + eps), then applies a learned weight. It does not subtract the mean and has no bias, so adding a constant to every input value changes the output.\n\nA pre-norm block uses x + f(norm(x)). The residual path remains an identity map, which gives gradients a direct route. Residual magnitude can still grow with depth, so this stage also scales each layer output by 1 / sqrt(2L)."
+          "en": "RMSNorm scales its input with x / sqrt(mean(x²) + eps), then applies a learned weight. It does not subtract the mean and has no bias, so adding a constant to every input value changes the output.\n\nA pre-norm block uses x + f(norm(x)). The residual path remains an identity map, which gives gradients a direct route. Residual magnitude can still grow with depth, so this stage also scales each layer output by 1 / sqrt(2L).Residual magnitude can still grow with depth, so this stage also scales each layer output by 1 / sqrt(2L). Normalization is applied before every attention and feed-forward branch, so the order inside one block stays fixed even though the two branches differ."
         }
       },
       {
@@ -28588,7 +28588,7 @@
         },
         "primer": {
           "zh": "一个 Transformer block 由注意力支路和前馈支路组成，两条支路都使用 pre-norm 和残差连接。SwiGLU 前馈先计算 silu(xW1) * (xW2)，再用 W3 投回模型维度。\n\n拼装时要同时检查形状、参数登记和残差顺序。把支路权重清零后，block 应该退化成恒等映射，这是一条比观察 loss 更直接的结构检查。",
-          "en": "A Transformer block has an attention branch and a feed-forward branch. Both use pre-norm and residual connections. The SwiGLU feed-forward path computes silu(xW1) * (xW2), then projects back to the model dimension with W3.\n\nAssembly must preserve shapes, parameter registration, and residual order. When the branch weights are zero, the block should reduce to the identity function. That is a more direct structural check than watching the loss."
+          "en": "A Transformer block has an attention branch and a feed-forward branch. Both use pre-norm and residual connections. The SwiGLU feed-forward path computes silu(xW1) * (xW2), then projects back to the model dimension with W3.\n\nAssembly must preserve shapes, parameter registration, and residual order. When the branch weights are zero, the block should reduce to the identity function. That is a more direct structural check than watching the loss.That is a more direct structural check than watching the loss. With zeroed branch weights the block passes gradients end to end while contributing nothing, which separates assembly mistakes from training behavior."
         }
       },
       {
@@ -28952,7 +28952,7 @@
         },
         "primer": {
           "zh": "自动微分引擎负责安排各个局部 backward 的执行顺序。前向时，每个结果记录父节点和 backward 函数；反向时，引擎按逆拓扑顺序遍历这张图。\n\n一个节点可能被多个下游节点使用，所以它的梯度要先累加，再执行一次 backward。菱形计算图专门检查这件事。反向的起点还要先写入 1，因为 d(loss) / d(loss) = 1。",
-          "en": "An autograd engine schedules local backward functions. During the forward pass, each result records its parents and backward function. During the backward pass, the engine traverses that graph in reverse topological order.\n\nA node may feed several downstream nodes, so its gradients must be accumulated before its backward function runs once. A diamond-shaped graph checks this behavior. The backward root must also be seeded with 1 because d(loss) / d(loss) = 1."
+          "en": "An autograd engine schedules local backward functions. During the forward pass, each result records its parents and backward function. During the backward pass, the engine traverses that graph in reverse topological order.\n\nA node may feed several downstream nodes, so its gradients must be accumulated before its backward function runs once. A diamond-shaped graph checks this behavior. The backward root must also be seeded with 1 because d(loss) / d(loss) = 1.The backward root must also be seeded with 1 because d(loss) / d(loss) = 1. A node reused by several downstream paths must be visited exactly once and have every incoming gradient summed, which is the exact situation a diamond-shaped graph forces."
         }
       },
       {
@@ -29206,7 +29206,7 @@
         },
         "primer": {
           "zh": "AdamW 为每个参数维护梯度的一阶动量 m 和平方梯度的二阶动量 v。更新使用 m / sqrt(v)，并用 1 - beta^t 修正两个动量从 0 开始造成的偏差。\n\n权重衰减直接作用在参数上，不先混进梯度，因此不会被 v 再缩放。一维参数通常不做衰减。m、v 和步数都属于优化器状态，训练多步时必须持续保存。",
-          "en": "AdamW keeps a first moment m of gradients and a second moment v of squared gradients for every parameter. Updates use m / sqrt(v), with factors of 1 - beta^t correcting the initial bias caused by starting both moments at zero.\n\nWeight decay acts directly on parameters instead of entering the gradient, so v does not rescale it. One-dimensional parameters are normally excluded from decay. The moments and step count are persistent optimizer state and must survive across training steps."
+          "en": "AdamW keeps a first moment m of gradients and a second moment v of squared gradients for every parameter. Updates use m / sqrt(v), with factors of 1 - beta^t correcting the initial bias caused by starting both moments at zero.\n\nWeight decay acts directly on parameters instead of entering the gradient, so v does not rescale it. One-dimensional parameters are normally excluded from decay. The moments and step count are persistent optimizer state and must survive across training steps.The moments and step count are persistent optimizer state and must survive across training steps. One-dimensional parameters normally skip weight decay, so norms and embeddings follow a slightly different schedule than matrices."
         }
       },
       {
@@ -29327,7 +29327,7 @@
         },
         "primer": {
           "zh": "训练通常不会使用固定学习率。warmup 先从较小的值线性升到峰值，让随机初始化阶段的更新保持可控；之后的 cosine decay 再把学习率平滑降到地板值。\n\n两段曲线在交界处必须连续。还要明确当前 step 是更新前还是更新后计数，避免整条曲线错开一位。学习率降到地板而不是 0，可以让最后几步继续更新。",
-          "en": "Training rarely uses a fixed learning rate. Warmup rises linearly from a small value to the peak so updates remain controlled near random initialization. Cosine decay then lowers the rate smoothly to a floor.\n\nThe two pieces must meet continuously. The implementation must also define whether step is counted before or after an update to avoid shifting the whole schedule by one. A nonzero floor keeps the final steps active."
+          "en": "Training rarely uses a fixed learning rate. Warmup rises linearly from a small value to the peak so updates remain controlled near random initialization. Cosine decay then lowers the rate smoothly to a floor.\n\nThe two pieces must meet continuously. The implementation must also define whether step is counted before or after an update to avoid shifting the whole schedule by one. A nonzero floor keeps the final steps active.A nonzero floor keeps the final steps active. The schedule is part of training state, so reproducing it bit for bit is required for two runs with the same seed to reach the same weights."
         }
       },
       {
@@ -29570,7 +29570,7 @@
         },
         "primer": {
           "zh": "训练样本需要固定长度，但文档长短不同。把文档依次连接并切成 block 可以减少 padding，前提是每篇末尾加入 EOS，并保留文档边界。\n\n普通因果掩码只阻止读取未来，不能阻止后一篇文档读取前一篇。块对角掩码还要屏蔽跨文档位置。训练集和留出集也必须先按文档切分，再各自打包，避免同一篇内容落到两边。",
-          "en": "Training examples need a fixed length, while documents vary. Concatenating documents and cutting the stream into blocks reduces padding, provided that every document ends with EOS and its boundary is retained.\n\nA normal causal mask blocks the future but still lets a later document read an earlier one. A block-diagonal mask must also block cross-document positions. Training and held-out data must be split by document before packing so one document cannot appear on both sides."
+          "en": "Training examples need a fixed length, while documents vary. Concatenating documents and cutting the stream into blocks reduces padding, provided that every document ends with EOS and its boundary is retained.\n\nA normal causal mask blocks the future but still lets a later document read an earlier one. A block-diagonal mask must also block cross-document positions. Training and held-out data must be split by document before packing so one document cannot appear on both sides.Training and held-out data must be split by document before packing so one document cannot appear on both sides. After shuffling, packing must still replay identically so that a given document always lands in the same block, which keeps runs comparable."
         }
       },
       {
@@ -29692,7 +29692,7 @@
         },
         "primer": {
           "zh": "预训练循环按固定顺序执行：取 batch、前向、反向、裁剪梯度、读取当前学习率、更新参数。评测使用留出集并放在 no_grad 中，避免建立无用的反向图。\n\n训练 loss 下降只说明优化器在工作。留出 loss 低于 bigram 基线，才能说明模型使用了比前一个 token 更长的上下文。同一个 seed 的两次运行还应产生相同曲线和权重。",
-          "en": "The pretraining loop follows a fixed order: fetch a batch, run forward, run backward, clip gradients, read the current learning rate, and update parameters. Evaluation uses held-out data under no_grad to avoid building an unused backward graph.\n\nA falling training loss only shows that optimization is doing something. Held-out loss below the bigram baseline shows that the model uses context beyond the previous token. Two runs with the same seed should also produce the same curve and weights."
+          "en": "The pretraining loop follows a fixed order: fetch a batch, run forward, run backward, clip gradients, read the current learning rate, and update parameters. Evaluation uses held-out data under no_grad to avoid building an unused backward graph.\n\nA falling training loss only shows that optimization is doing something. Held-out loss below the bigram baseline shows that the model uses context beyond the previous token. Two runs with the same seed should also produce the same curve and weights.Two runs with the same seed should also produce the same curve and weights. The number reported by the stage is therefore held-out loss against the bigram baseline under that same seed, not the training curve by itself."
         }
       },
       {
@@ -30178,7 +30178,7 @@
         },
         "primer": {
           "zh": "MoE 用多个前馈专家替换一个稠密前馈层。路由器给每个 token 选择少量专家，因此总参数可以增加，而每个 token 实际经过的计算量保持接近不变。\n\n选中的路由权重要重新归一化。每个专家还有容量上限，超出的 token 会被丢弃。为了避免所有 token 挤到少数专家，需要负载均衡损失；实际分配数量只用于计量，路由概率负责提供梯度。",
-          "en": "MoE replaces one dense feed-forward layer with several expert networks. A router sends each token to only a few experts, so total parameters can grow while compute per token stays roughly constant.\n\nSelected routing weights must be normalized again. Each expert also has a capacity limit, and excess tokens are dropped. A load-balancing loss prevents most tokens from collapsing onto a few experts. Actual assignment counts are measurements, while routing probabilities provide gradients."
+          "en": "MoE replaces one dense feed-forward layer with several expert networks. A router sends each token to only a few experts, so total parameters can grow while compute per token stays roughly constant.\n\nSelected routing weights must be normalized again. Each expert also has a capacity limit, and excess tokens are dropped. A load-balancing loss prevents most tokens from collapsing onto a few experts. Actual assignment counts are measurements, while routing probabilities provide gradients.Actual assignment counts are measurements, while routing probabilities provide gradients. The capacity counter is only a bookkeeping result after each forward pass; it is never a training signal."
         }
       },
       {
@@ -30421,7 +30421,7 @@
         },
         "primer": {
           "zh": "SFT 仍然使用下一个 token 的交叉熵，但只让回答 token 参与 loss。prompt 提供条件，不是需要模型复述的目标。padding 位置同样不能参与。\n\nmask 的起点容易错一位：回答的第一个 token 是由它前一个位置预测的，因此要按 shifted targets 的位置来标记。训练和生成还必须使用相同的对话模板。",
-          "en": "SFT still uses next-token cross-entropy, but only answer tokens contribute to the loss. The prompt provides context rather than a target to reproduce. Padding positions must also be excluded.\n\nThe mask start is easy to shift by one position. The first answer token is predicted from the position before it, so the mask must follow shifted target positions. Training and generation must also use the same chat template."
+          "en": "SFT still uses next-token cross-entropy, but only answer tokens contribute to the loss. The prompt provides context rather than a target to reproduce. Padding positions must also be excluded.\n\nThe mask start is easy to shift by one position. The first answer token is predicted from the position before it, so the mask must follow shifted target positions. Training and generation must also use the same chat template.Training and generation must also use the same chat template. Comparing the masked loss against an unmasked version shows how much of the sequence the model would otherwise be forced to reproduce."
         }
       },
       {
@@ -30541,8 +30541,8 @@
           "en": "Real post-training mixtures are far more involved. A typical SFT set spans dozens of\nsources (dialogue, code, mathematics, multilingual, safety, tool use, …), each with a\nweight, and those weights are **found empirically**: train a version, run a full\nevaluation suite, see which dimension dropped, adjust, retrain.\n\nA few practices have become consensus:\n\n**Replay.** Mix 5% to 20% pretraining data into post-training specifically to prevent\nforgetting. Cheap and effective.\n\n**Model merging (model soup).** Average the weights of the dialogue-strong version and\nthe code-strong version. It sounds like it should not work and works well — the\ncheapest route around the alignment tax in 2026.\n\n**Curriculum order.** The same data in a hard-to-easy order gives a different result\nthan easy-to-hard. There is still no clean theory here; it is found by trying.\n\nOne last point: **the alignment tax is not inevitable**. It is often a symptom of a\nmixture that was not tuned rather than a price that must be paid for new capability.\nThe only way to tell the two apart is to measure.\n"
         },
         "primer": {
-          "zh": "只用新任务继续训练，模型可能学会新能力却忘掉旧能力。数据配比把一部分旧任务样本混回 SFT batch，用新任务准确率和旧任务保留率一起选择比例。\n\n混合过程必须准确且可重放。只检查新任务会偏向全用新数据，只检查旧任务则会偏向完全不训练。两项同时检查，才能判断配比是否合适。",
-          "en": "Continuing training only on a new task can teach the new skill while erasing an old one. A data mixture returns some old-task examples to each SFT batch, and the ratio is chosen by measuring both new-task accuracy and old-task retention.\n\nMixing must be accurate and replayable. Checking only the new task favors using only new data, while checking only the old task favors doing no new training. Both measurements are needed to judge the ratio."
+          "zh": "只用新任务继续训练，模型可能学会新能力却忘掉旧能力。数据配比把一部分旧任务样本混回 SFT batch，用新任务准确率和旧任务保留率一起选择比例。\n\n混合过程必须准确且可重放。只检查新任务会偏向全用新数据，只检查旧任务则会偏向完全不训练。两项同时检查，才能判断配比是否合适。只检查新任务会偏向全用新数据，只检查旧任务则会偏向完全不训练。两项同时检查，才能判断配比是否合适。配比确定后，两边的评测指标都要在同样的数据顺序下记录，比较才不会受噪声干扰。",
+          "en": "Continuing training only on a new task can teach the new skill while erasing an old one. A data mixture returns some old-task examples to each SFT batch, and the ratio is chosen by measuring both new-task accuracy and old-task retention.\n\nMixing must be accurate and replayable. Checking only the new task favors using only new data, while checking only the old task favors doing no new training. Both measurements are needed to judge the ratio.Both measurements are needed to judge the ratio, and both should be recorded under the same data order so the comparison reflects retention rather than sampling noise."
         }
       },
       {
@@ -30663,7 +30663,7 @@
         },
         "primer": {
           "zh": "奖励模型把成对偏好转成一个可训练的标量分数。语言模型接一个标量头，对 chosen 和 rejected 分别打分，再用 P(chosen) = sigmoid(r_chosen - r_rejected) 计算损失。\n\n分数要从最后一个内容 token 读取，不能读 padding。成对排序准确率只检查顺序，校准误差还要检查分数是否过度自信。奖励模型可能利用长度等捷径，因此需要单独监控这些混淆。",
-          "en": "A reward model turns pairwise preferences into a trainable scalar score. A scalar head scores the chosen and rejected responses, then the loss uses P(chosen) = sigmoid(r_chosen - r_rejected).\n\nThe score must come from the final content token rather than padding. Pairwise accuracy checks ordering, while calibration error checks whether scores are overconfident. Reward models can exploit shortcuts such as length, so those confounders need separate monitoring."
+          "en": "A reward model turns pairwise preferences into a trainable scalar score. A scalar head scores the chosen and rejected responses, then the loss uses P(chosen) = sigmoid(r_chosen - r_rejected).\n\nThe score must come from the final content token rather than padding. Pairwise accuracy checks ordering, while calibration error checks whether scores are overconfident. Reward models can exploit shortcuts such as length, so those confounders need separate monitoring.Reward models can exploit shortcuts such as length, so those confounders need separate monitoring. Shorter responses should not automatically score higher, so length is measured independently and reported next to accuracy."
         }
       },
       {
@@ -30784,7 +30784,7 @@
         },
         "primer": {
           "zh": "DPO 直接用偏好对训练策略，不单独训练奖励模型。它比较策略与冻结参考模型对 chosen、rejected 的序列 log-probability，损失为 -log sigmoid(beta * (delta_chosen - delta_rejected))。\n\n参考模型只提供基准，必须在 no_grad 下计算并保持不变。序列 log-probability 是回答 token 的和，不是平均值。参考项限制策略偏离原模型，KL 用来检查训练是否跑得太远。",
-          "en": "DPO trains a policy directly from preference pairs without a separate reward model. It compares sequence log-probabilities from the policy and a frozen reference, using -log sigmoid(beta * (delta_chosen - delta_rejected)).\n\nThe reference only provides a baseline. It must run under no_grad and remain unchanged. Sequence log-probability is the sum over answer tokens, not their mean. The reference term limits policy drift, and KL checks whether training has moved too far."
+          "en": "DPO trains a policy directly from preference pairs without a separate reward model. It compares sequence log-probabilities from the policy and a frozen reference, using -log sigmoid(beta * (delta_chosen - delta_rejected)).\n\nThe reference only provides a baseline. It must run under no_grad and remain unchanged. Sequence log-probability is the sum over answer tokens, not their mean. The reference term limits policy drift, and KL checks whether training has moved too far.The reference term limits policy drift, and KL checks whether training has moved too far. The stage is verified by comparing the policy log-probability changes against that KL, which tracks exactly how much the model has shifted."
         }
       },
       {
@@ -31395,7 +31395,7 @@
         },
         "primer": {
           "zh": "最后一关把预训练、SFT 和 RLVR 放进同一次运行。预训练学习序列规律，SFT 用回答 mask 学习指令格式，RLVR 再用规则奖励提高可验证任务的正确率。\n\n重点是三段的交接：SFT mask 不能丢，GRPO 分组不能变，整条流水线还要在相同 seed 下逐位重放。这里没有新算法，只是重新检查前面已经建立的不变量能否同时成立。",
-          "en": "The final stage runs pretraining, SFT, and RLVR in one execution. Pretraining learns sequence structure, SFT uses an answer mask to learn the instruction format, and RLVR uses rule-based rewards to improve accuracy on verifiable tasks.\n\nThe focus is the handoff between phases. The SFT mask must survive, GRPO groups must remain correct, and the full pipeline must replay bit for bit under the same seed. There is no new algorithm here; the stage checks whether the earlier invariants hold together."
+          "en": "The final stage runs pretraining, SFT, and RLVR in one execution. Pretraining learns sequence structure, SFT uses an answer mask to learn the instruction format, and RLVR uses rule-based rewards to improve accuracy on verifiable tasks.\n\nThe focus is the handoff between phases. The SFT mask must survive, GRPO groups must remain correct, and the full pipeline must replay bit for bit under the same seed. There is no new algorithm here; the stage checks whether the earlier invariants hold together.There is no new algorithm here; the stage checks whether the earlier invariants hold together. The goal is one reproducible end-to-end run under a single seed, not a new record number."
         }
       }
     ]

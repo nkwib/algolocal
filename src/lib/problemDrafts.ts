@@ -88,3 +88,33 @@ export function clearDraft(problemId: string, language: string): void {
 export function draftedProblemIds(): Set<string> {
   return new Set(Object.keys(readAll()).map((key) => key.split('::')[0]));
 }
+
+/**
+ * 冷复习：故意不看上次的草稿。
+ *
+ * 复习队列的「重做」如果打开的是上次的代码，测到的是认代码，不是回忆。
+ * cold 时初始代码回到模板；本轮也不落草稿（见 persistDraft），
+ * 已经保存的那份原样留着，退出 cold 再打开就能回到它。
+ */
+export function initialCodeFor(
+  problemId: string,
+  language: string,
+  template: string,
+  cold: boolean
+): string {
+  if (cold) return template;
+  return loadDraft(problemId, language) ?? template;
+}
+
+/** 冷复习期间不写草稿；其它情况沿用原来的规则（回到模板等于删掉草稿）。 */
+export function persistDraft(
+  problemId: string,
+  language: string,
+  code: string,
+  template: string,
+  cold: boolean
+): void {
+  if (cold) return;
+  if (code === template) clearDraft(problemId, language);
+  else saveDraft(problemId, language, code);
+}

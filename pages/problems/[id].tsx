@@ -39,6 +39,8 @@ const AIChatDialog = dynamic(() => import('../../src/components/AIChatDialog'), 
 export default function ProblemPage() {
   const router = useRouter();
   const { id } = router.query;
+  // 冷复习入口：复习队列的「重做」带上 ?cold=1，打开时不加载、也不覆盖上次的草稿
+  const cold = router.query.cold === '1';
   const { t } = useTranslation();
   const { locale } = useI18n();
   const [showSolution, setShowSolution] = useState(false);
@@ -675,6 +677,14 @@ export default function ProblemPage() {
               flexDirection: 'column'
             }}
           >
+            {cold && (
+              <Alert color="indigo" variant="light" mb="sm" p="xs" title={t('coldResolve.title')}>
+                <Text size="xs">
+                  {t('coldResolve.body')}{' '}
+                  <Link href={`/problems/${problem.id}`}>{t('coldResolve.backToWarm')}</Link>
+                </Text>
+              </Alert>
+            )}
             <div style={{ flex: 1, height: '100%' }}>
               <CodeRunner 
                 problem={problem} 
@@ -682,6 +692,7 @@ export default function ProblemPage() {
                 showResults={false}
                 onCodeChange={handleCodeChange}
                 disableAiSolution={drillAidLocked}
+                cold={cold}
                 onAiAssistUsed={
                   problem?.drill && drillId && drillStepId
                     ? () => revealAid(drillId, drillStepIds, drillStepId)

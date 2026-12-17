@@ -35,6 +35,8 @@ export interface DrillBudgetResult {
   measured: number;
   limit: number;
   ok: boolean;
+  /** 答案是否与可信 oracle 一致；ok = correct && measured <= limit。 */
+  correct: boolean;
   codeHash: string;
 }
 

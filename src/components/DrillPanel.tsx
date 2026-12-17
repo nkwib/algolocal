@@ -113,6 +113,7 @@ export default function DrillPanel({
           measured: result.measured,
           limit: result.limit,
           ok: result.ok,
+          correct: result.correct,
           codeHash: hashCode(currentCode || ''),
         },
         budgetSteps
@@ -134,7 +135,8 @@ export default function DrillPanel({
   };
 
   const storedBudget = stepState?.budget.last ?? null;
-  const displayJudgeResult = judgeResult ?? (storedBudget ? { ...storedBudget, oracle: 0, answer: null, correct: false, error: null } : null);
+  const displayJudgeResult =
+    judgeResult ?? (storedBudget ? { ...storedBudget, oracle: 0, answer: null, error: null } : null);
 
   const nextStep = stepState?.stepPassedAt ? def.steps.find((s) => s.order > step.order) : null;
   const title = def.title[locale === 'zh' ? 'zh' : 'en'];

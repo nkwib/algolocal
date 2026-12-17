@@ -100,9 +100,9 @@ export default function EngineeringChat(props: EngineeringChatProps) {
             </Badge>
           </Group>
         }
-        styles={{
-          body: { padding: 0, height: '66vh', display: 'flex', flexDirection: 'column' },
-          content: { display: 'flex', flexDirection: 'column' },
+        classNames={{
+          body: 'chat-modal-body-66',
+          content: 'compose-modal-content',
         }}
       >
         <ChatPanel

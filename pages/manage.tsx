@@ -701,12 +701,7 @@ export default function ManageProblems() {
         onClose={handleEditCancel}
         title={t('manage.editProblemTitle')}
         size="xl"
-        styles={{
-          body: {
-            maxHeight: 'calc(100vh - 200px)',
-            overflowY: 'auto'
-          }
-        }}
+        classNames={{ body: 'edit-modal-body' }}
       >
         {editingProblem && (
           <ProblemForm

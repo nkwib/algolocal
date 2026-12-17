@@ -1,6 +1,6 @@
 import { AppProps } from 'next/app';
 import Head from 'next/head';
-import { MantineProvider, createTheme, ColorSchemeScript, MantineColorsTuple } from '@mantine/core';
+import { MantineProvider, createTheme, ColorSchemeScript, MantineColorsTuple, v8CssVariablesResolver, Portal, Switch } from '@mantine/core';
 import '@mantine/core/styles.css';
 import '../styles/globals.css';
 import { I18nProvider, useI18n } from '../src/contexts/I18nContext';
@@ -64,6 +64,10 @@ const baseTheme = {
     Modal: { defaultProps: { radius: 'lg' } },
     Drawer: { defaultProps: { radius: 0 } },
     Tooltip: { defaultProps: { radius: 'sm', withArrow: true } },
+    // v8 起 Portal 默认复用 target 节点，v9 默认带拇指指示器、light 变体换成了
+    // 实色。都改回 v7 的样子，升级不附带视觉变更。
+    Portal: { defaultProps: { reuseTargetNode: false } },
+    Switch: { defaultProps: { withThumbIndicator: false } },
   },
 };
 
@@ -99,7 +103,7 @@ function AppContent({ Component, pageProps }: AppProps) {
   const forceScheme = (colorScheme === 'dark' || colorScheme === 'light') ? colorScheme : 'light';
 
   return (
-    <MantineProvider theme={theme} defaultColorScheme={forceScheme} forceColorScheme={forceScheme}>
+    <MantineProvider theme={theme} defaultColorScheme={forceScheme} forceColorScheme={forceScheme} cssVariablesResolver={v8CssVariablesResolver}>
       {/*
         最外层兜底。页面内部各自还有更细的边界（关卡、架构图），那些能把损坏范围
         收得更小；这一层是为了保证**任何**没被接住的渲染异常都不会变成整页白屏。

@@ -497,7 +497,7 @@ export default function ProblemPage() {
                         </Button>
                       </Group>
                       
-                      <Collapse in={showSolution}>
+                      <Collapse expanded={showSolution}>
                         {problem.solutions[selectedSolutionIndex]?.content ? (
                           <MarkdownRenderer 
                             content={(
@@ -533,7 +533,7 @@ export default function ProblemPage() {
                           {showSolution ? t('problemPage.hideSolution') : t('problemPage.showSolution')}
                         </Button>
                       </Group>
-                      <Collapse in={showSolution}>
+                      <Collapse expanded={showSolution}>
                         <CodeWithCopy code={problem.solution.js} />
                       </Collapse>
                       {!showSolution && (

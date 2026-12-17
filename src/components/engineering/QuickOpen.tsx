@@ -65,7 +65,7 @@ export default function QuickOpen({ opened, files, dirtyPaths, onClose, onSelect
       size="lg"
       yOffset="12vh"
       padding={0}
-      styles={{ body: { padding: 0 } }}
+      classNames={{ body: 'quickopen-modal-body' }}
     >
       <TextInput
         ref={inputRef}
@@ -77,7 +77,7 @@ export default function QuickOpen({ opened, files, dirtyPaths, onClose, onSelect
         variant="unstyled"
         size="md"
         px="md"
-        styles={{ input: { borderBottom: '1px solid var(--app-border)', borderRadius: 0 } }}
+        classNames={{ input: 'quickopen-input' }}
       />
 
       <Stack gap={0} p={6} mah="46vh" style={{ overflowY: 'auto' }}>

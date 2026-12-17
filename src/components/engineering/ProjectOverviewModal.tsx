@@ -126,19 +126,10 @@ export default function ProjectOverviewModal({
       fullScreen={isMobile}
       centered={!isMobile}
       overlayProps={{ backgroundOpacity: 0.68, blur: 3 }}
-      styles={{
-        content: {
-          overflow: 'hidden',
-          border: isMobile ? 'none' : '1px solid var(--app-border)',
-          boxShadow: 'var(--app-shadow)',
-        },
-        header: {
-          minHeight: 58,
-          paddingInline: isMobile ? 'var(--mantine-spacing-md)' : 'var(--mantine-spacing-lg)',
-          borderBottom: '1px solid var(--app-border)',
-          background: 'var(--app-surface)',
-        },
-        body: { padding: 0, background: 'var(--app-bg)' },
+      classNames={{
+        content: isMobile ? 'overview-modal-content--mobile' : 'overview-modal-content',
+        header: isMobile ? 'overview-modal-header--mobile' : 'overview-modal-header',
+        body: 'overview-modal-body',
       }}
     >
       <Stack
@@ -149,7 +140,7 @@ export default function ProjectOverviewModal({
           className="project-overview-scroll"
           scrollbarSize={8}
           style={{ flex: 1, minHeight: 0 }}
-          styles={{ viewport: { overflowX: 'hidden' } }}
+          classNames={{ viewport: 'overview-scroll-viewport' }}
         >
           <Box
             className="project-overview-content"

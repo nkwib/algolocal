@@ -166,6 +166,7 @@
     "testResults": "测试结果",
     "passed": "通过",
     "failed": "失败",
+    "timeLimitExceeded": "超出时间限制",
     "testCase": "测试用例",
     "expected": "期望输出",
     "actual": "实际输出",
@@ -882,6 +883,7 @@
     "staleInput": "输入在这次运行后改过了",
     "passed": "通过",
     "failed": "未通过",
+    "timeLimitExceeded": "超出时间限制",
     "expectedUnavailable": "参考答案不可用（{{reason}}）",
     "noExpected": "无预期结果",
     "unavailable": {

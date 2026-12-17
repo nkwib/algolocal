@@ -344,11 +344,15 @@ export default function ProblemPage() {
                     {t('codeRunner.testCase')} {index + 1}
                   </Text>
                   <Badge 
-                    color={testResult.passed ? 'green' : 'red'}
+                    color={testResult.passed ? 'green' : testResult.timedOut ? 'orange' : 'red'}
                     variant="light"
                     size="sm"
                   >
-                    {testResult.passed ? t('codeRunner.passed') : t('codeRunner.failed')}
+                    {testResult.passed
+                      ? t('codeRunner.passed')
+                      : testResult.timedOut
+                        ? t('codeRunner.timeLimitExceeded')
+                        : t('codeRunner.failed')}
                   </Badge>
                 </Group>
                 

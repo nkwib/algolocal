@@ -166,6 +166,7 @@
     "testResults": "Test Results",
     "passed": "Passed",
     "failed": "Failed",
+    "timeLimitExceeded": "Time limit exceeded",
     "testCase": "Test Case",
     "expected": "Expected Output",
     "actual": "Actual Output",
@@ -882,6 +883,7 @@
     "staleInput": "Input changed since this run",
     "passed": "Passed",
     "failed": "Failed",
+    "timeLimitExceeded": "Time limit exceeded",
     "expectedUnavailable": "Reference unavailable ({{reason}})",
     "noExpected": "No expected output",
     "unavailable": {

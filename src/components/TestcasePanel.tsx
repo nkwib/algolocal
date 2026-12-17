@@ -530,6 +530,7 @@ export default function TestcasePanel({
   const resultDot = (c: CustomCase): string | undefined => {
     const result = results?.[c.id];
     if (!result) return 'var(--mantine-color-gray-5)';
+    if (result.timedOut) return 'var(--mantine-color-orange-6)';
     if (result.passed === true) return 'var(--mantine-color-green-6)';
     if (result.passed === false || result.error) return 'var(--mantine-color-red-6)';
     return 'var(--mantine-color-gray-5)';
@@ -673,12 +674,17 @@ export default function TestcasePanel({
     return (
       <Stack gap={8}>
         <Group gap="xs">
-          {result.passed !== null && (
+          {result.timedOut && (
+            <Badge color="orange" variant="light">
+              {t('testcase.timeLimitExceeded')}
+            </Badge>
+          )}
+          {!result.timedOut && result.passed !== null && (
             <Badge color={result.passed ? 'green' : 'red'} variant="light">
               {result.passed ? t('testcase.passed') : t('testcase.failed')}
             </Badge>
           )}
-          {result.error && result.passed === null && (
+          {!result.timedOut && result.error && result.passed === null && (
             <Badge color="red" variant="light">
               {t('testcase.runtimeError')}
             </Badge>

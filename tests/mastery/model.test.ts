@@ -8,6 +8,8 @@ import { computePatternMastery } from '../../src/lib/mastery/model';
 import type { PracticeAttemptEvent } from '../../src/lib/practiceStats';
 
 const DAY = 24 * 60 * 60 * 1000;
+/** 同一题间隔 >= 30 分钟才是新的一次练习 */
+const SESSION = 30 * 60 * 1000;
 const BASE = Date.parse('2026-12-01T10:00:00.000Z');
 
 const problems = [
@@ -34,12 +36,14 @@ function ev(
     allPassed,
     traceOpened: false,
     aiUsed: false,
+    solutionViewed: false,
     ...extra,
   };
 }
 
-function cleanPasses(count: number, problemId = 'a1'): PracticeAttemptEvent[] {
-  return Array.from({ length: count }, () => ev(problemId, 0, true));
+/** count 次独立练习（每次间隔正好一个练习窗口） */
+function cleanPasses(count: number, problemId = 'a1', startMs = 0): PracticeAttemptEvent[] {
+  return Array.from({ length: count }, (_, index) => ev(problemId, startMs + index * SESSION, true));
 }
 
 describe('computePatternMastery', () => {
@@ -56,11 +60,12 @@ describe('computePatternMastery', () => {
   });
 
   test('持续干净通过才能到掌握线', () => {
+    // 练习之间有少量衰减，所以略低于不衰减时的 23/28 与 33/38
     const twenty = computePatternMastery(cleanPasses(20), problems, { nowMs: BASE });
-    expect(twenty[0].mastered).toBe(false); // 23/28 ≈ 0.82，仍低于 0.85
+    expect(twenty[0].mastered).toBe(false); // ≈ 0.82，仍低于 0.85
 
     const thirty = computePatternMastery(cleanPasses(30), problems, { nowMs: BASE });
-    expect(thirty[0].mastered).toBe(true); // 33/38 ≈ 0.868
+    expect(thirty[0].mastered).toBe(true); // ≈ 0.865
   });
 
   test('时间衰减把状态拉回先验', () => {
@@ -73,7 +78,7 @@ describe('computePatternMastery', () => {
   });
 
   test('失败拉低强度', () => {
-    const events = [...cleanPasses(5), ev('a1', 0, false)];
+    const events = [...cleanPasses(5), ev('a1', 5 * SESSION, false)];
     const [array] = computePatternMastery(events, problems, { nowMs: BASE });
     const cleanOnly = computePatternMastery(cleanPasses(5), problems, { nowMs: BASE })[0];
     expect(array.pRecall).toBeLessThan(cleanOnly.pRecall);
@@ -90,9 +95,15 @@ describe('computePatternMastery', () => {
       problems,
       { nowMs: BASE }
     )[0];
+    const peeked = computePatternMastery(
+      [ev('a1', 0, true, { solutionViewed: true })],
+      problems,
+      { nowMs: BASE }
+    )[0];
     const clean = computePatternMastery(cleanPasses(1), problems, { nowMs: BASE })[0];
 
     expect(assisted.pRecall).toBeLessThan(clean.pRecall);
+    expect(peeked.pRecall).toBeCloseTo(assisted.pRecall, 10);
     expect(legacy.pRecall).toBeCloseTo(assisted.pRecall, 10);
     expect(assisted.evidence).toBeCloseTo(0.5, 5);
   });
@@ -124,5 +135,43 @@ describe('computePatternMastery', () => {
     const events = [...cleanPasses(10, 'd1'), ...cleanPasses(2, 'a1')];
     const result = computePatternMastery(events, problems, { nowMs: BASE });
     expect(result[0].tag).toBe('dynamic-programming');
+  });
+
+  test('一次练习里连点 30 次运行只算一次观测', () => {
+    const spam = Array.from({ length: 30 }, (_, index) => ev('a1', index * 2000, true));
+    const [array] = computePatternMastery(spam, problems, { nowMs: BASE + 60 * 1000 });
+    const once = computePatternMastery(cleanPasses(1), problems, { nowMs: BASE + 60 * 1000 })[0];
+    expect(array.evidence).toBeCloseTo(once.evidence, 10);
+    expect(array.pRecall).toBeCloseTo(once.pRecall, 10);
+    expect(array.mastered).toBe(false);
+  });
+
+  test('一次练习只看第一次运行：先失败后调通算失败', () => {
+    const debugged = [ev('a1', 0, false), ev('a1', 60 * 1000, true)];
+    const [array] = computePatternMastery(debugged, problems, { nowMs: BASE });
+    expect(array.pRecall).toBeCloseTo(3 / 9, 5);
+  });
+
+  test('一次练习里 6 次失败的调试运行，半衰期只减半一次', () => {
+    const later = 7 * DAY;
+    // 两次练习之间隔 4 天，后面那次是干净通过：H 会先按失败减半、再按间隔加长
+    const withSession = (fails: number) => [
+      ev('a1', 0, true),
+      ...Array.from({ length: fails }, (_, index) => ev('a1', DAY + index * 30 * 1000, false)),
+      ev('a1', 5 * DAY, true),
+    ];
+    const six = computePatternMastery(withSession(6), problems, { nowMs: later })[0];
+    const one = computePatternMastery(withSession(1), problems, { nowMs: later })[0];
+    expect(six.pRecall).toBeCloseTo(one.pRecall, 10);
+    expect(six.evidence).toBeCloseTo(one.evidence, 10);
+  });
+
+  test('间隔 >= 30 分钟的同一题算新的一次练习', () => {
+    const two = computePatternMastery(
+      [ev('a1', 0, true), ev('a1', SESSION, true)],
+      problems,
+      { nowMs: BASE }
+    )[0];
+    expect(two.evidence).toBeGreaterThan(1.9);
   });
 });

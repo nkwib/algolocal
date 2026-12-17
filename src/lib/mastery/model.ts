@@ -6,6 +6,8 @@
  *   - 观测：干净通过 x=1 w=1；带辅助通过 x=0.6 w=0.5；失败 x=0 w=1；
  *   - 时间衰减把 alpha/beta 往先验拉：alpha' = a0 + (a-a0)*2^(-Δ/H)；
  *   - H 随证据增长：在 Δ>3 天时干净通过 H*=1.5，失败 H*=0.5，夹在 [1, 60] 天；
+ *   - 观测单位是「一次练习」而不是「一次点运行」：同一题相邻事件间隔 < 30 分钟算同一次，
+ *     只取第一次运行的结果（之后的运行都已经看过反馈，不是回忆），H 每次练习最多减半一次；
  *   - mastered = pRecall >= 阈值 且 证据量足够。n=1 的数据量下这是刻意的宽松：
  *     先让仪表能转起来，等轨迹和计时数据齐了再收紧。
  *
@@ -40,6 +42,8 @@ export interface MasteryOptions {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** 同一题两次事件间隔达到这个值，就算新的一次练习 */
+const SESSION_GAP_MS = 30 * 60 * 1000;
 
 type TagState = {
   tag: string;
@@ -61,7 +65,8 @@ function decayToward(state: TagState, priorAlpha: number, priorBeta: number, unt
 function observationOf(event: PracticeAttemptEvent): { x: number; w: number; clean: boolean } {
   if (!event.allPassed) return { x: 0, w: 1, clean: false };
   // 旧事件没有辅助字段：按「有辅助」算，不白送干净通过
-  const clean = event.traceOpened === false && event.aiUsed === false;
+  const clean =
+    event.traceOpened === false && event.aiUsed === false && event.solutionViewed === false;
   return clean ? { x: 1, w: 1, clean: true } : { x: 0.6, w: 0.5, clean: false };
 }
 
@@ -90,14 +95,23 @@ export function computePatternMastery(
       return delta !== 0 ? delta : a.id.localeCompare(b.id);
     });
 
+  // 折叠成练习：每次练习只保留第一条事件，作为这次的回忆观测
+  const lastTsByProblem = new Map<string, number>();
+  const sessionStarts: PracticeAttemptEvent[] = [];
+  for (const event of ordered) {
+    if (!tagsByProblem.has(event.problemId)) continue;
+    const ts = Date.parse(event.ts);
+    const previous = lastTsByProblem.get(event.problemId);
+    lastTsByProblem.set(event.problemId, ts);
+    if (previous === undefined || ts - previous >= SESSION_GAP_MS) sessionStarts.push(event);
+  }
+
   const states = new Map<string, TagState>();
 
-  for (const event of ordered) {
-    const tags = tagsByProblem.get(event.problemId);
-    if (!tags) continue;
+  for (const event of sessionStarts) {
+    const tags = tagsByProblem.get(event.problemId)!;
     const ts = Date.parse(event.ts);
     const { x, w, clean } = observationOf(event);
-    const deltaDays = 0; // 占位，衰减在 apply 前按状态计算
 
     for (const tag of tags) {
       let state = states.get(tag);

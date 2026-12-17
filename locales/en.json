@@ -803,5 +803,18 @@
     "title": "Cold re-solve",
     "body": "Your saved draft is hidden and will not be overwritten. Solve from the template, then run the tests.",
     "backToWarm": "Open the warm version instead"
+  },
+  "traceQuiz": {
+    "title": "Predict before you peek",
+    "question": "Step {{step}} (line {{line}}, in {{fn}}): what is {{name}} at this step?",
+    "placeholder": "value",
+    "check": "Check",
+    "reveal": "Reveal",
+    "correct": "Correct",
+    "correctHint": "That matches the execution model. Step around it to confirm why.",
+    "wrongTitle": "Not quite",
+    "wrong": "You answered {{given}}. The recorded value is {{expected}}.",
+    "revealed": "The recorded value is {{expected}}.",
+    "jump": "Jump to step {{step}}"
   }
 }

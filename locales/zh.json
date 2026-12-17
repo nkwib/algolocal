@@ -803,5 +803,18 @@
     "title": "冷复习",
     "body": "上次的草稿已隐藏，这次也不会覆盖它。从模板开始写，再跑测试。",
     "backToWarm": "改回带草稿的版本"
+  },
+  "traceQuiz": {
+    "title": "先预测，再揭晓",
+    "question": "第 {{step}} 步（第 {{line}} 行，{{fn}} 内）：此时 {{name}} 的值是多少？",
+    "placeholder": "值",
+    "check": "检查",
+    "reveal": "直接揭晓",
+    "correct": "正确",
+    "correctHint": "执行模型对上了。拖动回放看看前后几步，确认为什么。",
+    "wrongTitle": "不对",
+    "wrong": "你答的是 {{given}}，实际录制值是 {{expected}}。",
+    "revealed": "录制值是 {{expected}}。",
+    "jump": "跳到第 {{step}} 步"
   }
 }

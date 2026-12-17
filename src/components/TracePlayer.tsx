@@ -21,7 +21,9 @@ import {
 } from '@tabler/icons-react';
 import { useTranslation } from '../contexts/I18nContext';
 import { continueRun, firstHit, stepInto, stepOut, stepOver } from '../lib/trace/navigate';
+import { pickTraceQuiz } from '../lib/trace/quiz';
 import type { Breakpoint, ExecutionTrace, TraceStep } from '../lib/trace/types';
+import TraceQuizPanel, { type TraceQuizResult } from './TraceQuizPanel';
 
 interface TracePlayerProps {
   trace: ExecutionTrace;
@@ -50,6 +52,13 @@ interface TracePlayerProps {
 export default function TracePlayer({ trace, source = '', sourceOf, breakpoints = [], note = null, staleBreakpoints = false }: TracePlayerProps) {
   const { t } = useTranslation();
   const [index, setIndex] = useState(0);
+
+  // 每次换轨迹重新出题；同一份轨迹只出一题，答过就揭晓
+  const quiz = useMemo(() => pickTraceQuiz(trace), [trace]);
+  const [quizResult, setQuizResult] = useState<TraceQuizResult | null>(null);
+  useEffect(() => {
+    setQuizResult(null);
+  }, [quiz]);
 
   const steps = trace.steps;
   const total = steps.length;
@@ -93,6 +102,12 @@ export default function TracePlayer({ trace, source = '', sourceOf, breakpoints 
   ) => setIndex((current) => fn(steps, current, direction));
 
   const hitCount = steps.filter((step) => step.hit).length;
+
+  // 还没作答时，把测验那一步的目标变量遮住：否则拖到那一步就直接看答案了
+  const maskedVariable =
+    quiz && quizResult === null && Math.min(index, total - 1) === quiz.stepIndex
+      ? quiz.variable
+      : null;
 
   return (
     <Stack gap="sm">
@@ -251,7 +266,7 @@ export default function TracePlayer({ trace, source = '', sourceOf, breakpoints 
                     </Table.Td>
                     <Table.Td>
                       <Text size="xs" ff="monospace" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                        {variable.value}
+                        {maskedVariable === variable.name ? '?' : variable.value}
                       </Text>
                     </Table.Td>
                   </Table.Tr>
@@ -261,6 +276,15 @@ export default function TracePlayer({ trace, source = '', sourceOf, breakpoints 
           </ScrollArea.Autosize>
         )}
       </Box>
+
+      {quiz && (
+        <TraceQuizPanel
+          quiz={quiz}
+          result={quizResult}
+          onSubmit={setQuizResult}
+          onJump={() => setIndex(Math.max(0, Math.min(total - 1, quiz.stepIndex)))}
+        />
+      )}
     </Stack>
   );
 }

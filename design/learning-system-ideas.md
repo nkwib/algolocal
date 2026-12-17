@@ -38,9 +38,11 @@ agents that reported them.
   0 hint unlocks, 0 trace opens, no AI), Comeback (>=3 fails then pass >=48h later),
   One-Shot (single submit pass), Polyglot (>=Skilled tier in 3 tags). Needs new telemetry:
   hint unlocks, trace opens, submit count per attempt. (S)
-- **Trace Quiz** - replay a reference or past trace to a checkpoint, hide one value
-  (index, DP cell, loop bound), ask before revealing. Pretesting effect; trivially cheap
-  on existing traces. (S/M)
+- **Trace Quiz** - shipped on this branch: inside the trace player, one deterministic
+  checkpoint per recording ("what is `j` at step 4?"). Scalar variables only, prefers values
+  that changed since the previous step, masks the value in the variables table until answered,
+  grades free-text answers (numeric, boolean, quoted strings). Pretesting effect; trivially
+  cheap on existing traces. (S/M)
 
 ### Next (medium)
 

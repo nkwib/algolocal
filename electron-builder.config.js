@@ -277,11 +277,14 @@ module.exports = {
     vendor: 'AlgoLocal',
     synopsis: 'Practice coding algorithms 100% offline with AI',
     description: '基于 WASM 的离线算法练习应用，支持 JavaScript、TypeScript 和 Python',
+    // electron-builder 26 起 desktop 变成 entry 键值对，合并进默认条目
+    // （Name 由 productName/desktopName 生成，别再写它）。
     desktop: {
-      Name: 'AlgoLocal',
-      Comment: '离线算法练习',
-      Categories: 'Development;IDE;',
-      Keywords: 'algorithm;code;practice;programming;'
+      entry: {
+        Comment: '离线算法练习',
+        Categories: 'Development;IDE;',
+        Keywords: 'algorithm;code;practice;programming;'
+      }
     },
     fileAssociations: [
       {

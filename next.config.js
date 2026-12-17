@@ -113,7 +113,13 @@ const nextConfig = {
   // Disable telemetry for desktop app
   env: {
     NEXT_TELEMETRY_DISABLED: '1'
-  }
+  },
+  // Next 16 的 next dev 会往仓库根目录写机器生成的 AGENTS.md / 升级提醒，
+  // 这个仓库有自己的文档与升级约定，不启用。
+  agentRules: false,
+  experimental: {
+    agentUpgrade: false,
+  },
 };
 
 module.exports = nextConfig;

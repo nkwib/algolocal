@@ -93,4 +93,34 @@ module.exports = shortestDistance;
     expect(result.correct).toBe(false);
     expect(result.ok).toBe(false);
   });
+
+  // 先用不经过 get 的批量读取把边拷出来，再在拷贝上跑 Bellman-Ford
+  const bellmanFordOnCopy = (copy: string) => `
+function shortestDistance(n, edges, start, end) {
+  const E = ${copy};
+  const dist = new Array(n).fill(Infinity);
+  dist[start] = 0;
+  for (let k = 0; k < n; k++) {
+    let changed = false;
+    for (const [u, v, w] of E) {
+      if (dist[u] + w < dist[v]) { dist[v] = dist[u] + w; changed = true; }
+      if (dist[v] + w < dist[u]) { dist[u] = dist[v] + w; changed = true; }
+    }
+    if (!changed) break;
+  }
+  return dist[end] === Infinity ? -1 : dist[end];
+}
+module.exports = shortestDistance;
+`;
+
+  it.each([
+    ['Object.getOwnPropertyDescriptors', 'Object.values(Object.getOwnPropertyDescriptors(edges)).filter((d) => Array.isArray(d.value)).map((d) => d.value)'],
+    ['Reflect.getOwnPropertyDescriptor', 'Reflect.ownKeys(edges).filter((k) => k !== "length").map((k) => Reflect.getOwnPropertyDescriptor(edges, k).value)'],
+    ['Object.values', 'Object.values(edges)'],
+  ])('charges a bulk copy through %s per element', async (_name, copy) => {
+    const result = await runBudgetJudge(bellmanFordOnCopy(copy), SEED);
+    expect(result.error).toBeNull();
+    expect(result.correct).toBe(true);
+    expect(result.measured).toBeGreaterThanOrEqual(largeGraphSpec(SEED).m);
+  });
 });

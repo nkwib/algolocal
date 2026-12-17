@@ -121,6 +121,40 @@ describe('the AI variation validator', () => {
     }
   });
 
+  it.each([
+    ['a fractional node index', '3, [[0.5,1,1]], 0, 2', '-1'],
+    ['a fractional start', '3, [[0,1,1],[1,2,1]], 0.5, 2', '2'],
+    ['a fractional weight', '3, [[0,1,1.5],[1,2,1]], 0, 2', '2.5'],
+    ['a node count above the limit', '2000000, [[0,1,1]], 0, 1999999', '-1'],
+    [
+      'an edge count above the limit',
+      `3, [${Array.from({ length: 5001 }, () => '[0,1,1]').join(',')}], 0, 1`,
+      '1',
+    ],
+  ])('rejects a case with %s without throwing', async (_name, input, output) => {
+    const draft = { ...VALID_DRAFT, tests: [...VALID_DRAFT.tests, { input, output }] };
+    const result = await validateDrillVariation(draft);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.startsWith(`test ${draft.tests.length}: input must be`))).toBe(true);
+    }
+  });
+
+  it('derives examples from validated tests and ignores model-written examples', async () => {
+    const draft = {
+      ...VALID_DRAFT,
+      examples: [{ input: 'n = 2, edges = [[0,1,1]], start = 0, end = 1', output: '999' }, { input: 42 }],
+    };
+    const result = await validateDrillVariation(draft as any);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.problem.examples).toEqual([
+        { input: 'n = 4, edges = [[0,1,5],[1,3,5],[0,2,1],[2,3,1]], start = 0, end = 3', output: '2' },
+        { input: 'n = 4, edges = [[0,1,2],[2,3,5]], start = 0, end = 3', output: '-1' },
+      ]);
+    }
+  });
+
   it('dedupes ids instead of colliding', async () => {
     const { root } = makeTempLibrary();
     await validateAndSave(VALID_DRAFT, root);

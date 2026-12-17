@@ -87,6 +87,10 @@ interface CodeRunnerProps {
   onAiAssistUsed?: () => void;
   /** 冷复习：不加载也不写入草稿，初始代码回到模板 */
   cold?: boolean;
+  /** 打开过轨迹调试器（粘性）：这次运行算用了辅助 */
+  onTraceOpened?: () => void;
+  /** 生成过 AI 解法（与 drill 的曝光记录无关，普通题也要算辅助） */
+  onAiSolutionUsed?: () => void;
 }
 
 export default function CodeRunner({
@@ -97,6 +101,8 @@ export default function CodeRunner({
   disableAiSolution,
   onAiAssistUsed,
   cold = false,
+  onTraceOpened,
+  onAiSolutionUsed,
 }: CodeRunnerProps) {
   const { t } = useTranslation();
   const { locale } = useI18n();
@@ -278,6 +284,7 @@ export default function CodeRunner({
   const [tracedBreakpointCount, setTracedBreakpointCount] = useState(0);
 
   const runTrace = async () => {
+    onTraceOpened?.();
     setTracing(true);
     setTraceOpen(true);
     // 记下这次录制用的源码：录完之后编辑器里的代码还能继续改，
@@ -513,6 +520,7 @@ export default function CodeRunner({
   const generateAISolution = async () => {
     // 实际使用了 AI 解法：drill 场景下标记辅助曝光
     onAiAssistUsed?.();
+    onAiSolutionUsed?.();
     setIsGeneratingSolution(true);
     setSolutionError(null);
     setConfirmModalOpen(false);

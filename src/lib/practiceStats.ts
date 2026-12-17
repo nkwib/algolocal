@@ -7,6 +7,15 @@
   passedTests: number;
   allPassed: boolean;
   totalExecutionTimeMs?: number;
+  /**
+   * 这次运行之前的辅助使用情况（粘性：打开过一次就是 true）。
+   * 旧版本写下的事件没有这些字段，读取时一律当作「未知」，
+   * 「无外援」徽章只认明确为 false 的新事件。
+   */
+  traceOpened?: boolean;
+  aiUsed?: boolean;
+  /** 从复习队列的冷复习入口进来的尝试 */
+  coldResolve?: boolean;
 };
 
 const STORAGE_KEY = 'practice-attempt-events-v1';
@@ -63,6 +72,9 @@ export function appendPracticeAttemptEvent(event: Omit<PracticeAttemptEvent, 'id
     passedTests: event.passedTests,
     allPassed: event.allPassed,
     totalExecutionTimeMs: event.totalExecutionTimeMs,
+    traceOpened: event.traceOpened,
+    aiUsed: event.aiUsed,
+    coldResolve: event.coldResolve,
   };
 
   const events = loadPracticeAttemptEvents();

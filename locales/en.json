@@ -816,5 +816,39 @@
     "wrong": "You answered {{given}}. The recorded value is {{expected}}.",
     "revealed": "The recorded value is {{expected}}.",
     "jump": "Jump to step {{step}}"
+  },
+  "badges": {
+    "cardTitle": "Certifications",
+    "progress": "{{progress}} / {{target}}",
+    "cold-clear": {
+      "title": "Cold clear"
+    },
+    "no-lifeline": {
+      "title": "No lifeline"
+    },
+    "comeback": {
+      "title": "Comeback"
+    },
+    "breadth": {
+      "title": "Breadth"
+    },
+    "deep-core": {
+      "title": "Deep core"
+    },
+    "interleaved-day": {
+      "title": "Interleaved day"
+    }
+  },
+  "session": {
+    "cardTitle": "Today's session",
+    "new": "New",
+    "review": "Review",
+    "variant": "Variant",
+    "open": "Open"
+  },
+  "mastery": {
+    "cardTitle": "Pattern strength",
+    "mastered": "Mastered",
+    "empty": "Solve a few problems and pattern strength appears here."
   }
 }

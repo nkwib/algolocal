@@ -31,13 +31,12 @@ agents that reported them.
   events (tag as unit, least-recently-touched problem as vehicle, 7d clean / 3d failed
   intervals), stats card, and `?cold=1` re-solve mode that hides the saved draft and never
   overwrites it. Next upgrade: the decayed-Beta model below replaces the fixed intervals.
-- **Interleaved session composer** - extend the existing recommender: never queue two
-  same-tag problems in a row; 1 new + 1 stale + 1 variant per session; ship explicit
-  confusable-pair playlists. (S)
-- **Certification badges v0** - Cold Clear (first attempt all green), No Lifeline (pass with
-  0 hint unlocks, 0 trace opens, no AI), Comeback (>=3 fails then pass >=48h later),
-  One-Shot (single submit pass), Polyglot (>=Skilled tier in 3 tags). Needs new telemetry:
-  hint unlocks, trace opens, submit count per attempt. (S)
+- **Interleaved session composer** - shipped on this branch: one card that lines up a new
+  problem (fewest-attempted tag, easiest first), the first due review (cold mode), and a
+  variant from the same tag. Deterministic in `lib/review/session`. (S)
+- **Certification badges v0** - shipped: cold clear, no lifeline (requires explicit
+  `traceOpened/aiUsed === false` telemetry), comeback, breadth, deep core, interleaved day.
+  Attempt events now carry trace/AI usage and cold-resolve flags. (S)
 - **Trace Quiz** - shipped on this branch: inside the trace player, one deterministic
   checkpoint per recording ("what is `j` at step 4?"). Scalar variables only, prefers values
   that changed since the previous step, masks the value in the variables table until answered,
@@ -52,8 +51,9 @@ agents that reported them.
 - **Broken-Reference Drills** - deterministic mutations of reference solutions (off-by-one,
   `<` vs `<=`, wrong DP seed, wrong mid) that fail the real tests; debug with the reversible
   player. 35 solutions become unbounded exercise content. (M)
-- **Pattern mastery model** - decayed-Beta half-life per tag (see spec below) +
-  predicted-recall meters and a review queue UI on the stats page. (M)
+- **Pattern mastery model** - shipped at v0: decayed-Beta half-life per tag in
+  `lib/mastery/model.ts`, pattern strength meters on the stats page. The scheduler still
+  uses the fixed review-queue intervals; wiring the model into due dates is the next step. (M)
 - **Pattern Ladder** - per-tag tiers Apprentice/Skilled/Master; Master = >=80% of tag passed,
   including its hardest, one no-hint cold pass, within 14 days; recertify after 60 days.
   Decay re-enters the review queue instead of showing "level lost". (M)

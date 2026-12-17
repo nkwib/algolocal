@@ -4,7 +4,7 @@
  * 出题必须确定性（同一份轨迹永远同一题），判分必须接受人正常会敲的写法。
  * 这两个性质任一被破坏，统计页的 pretesting 就没法用。
  */
-import { checkTraceQuizAnswer, pickTraceQuiz } from '../../src/lib/trace/quiz';
+import { checkTraceQuizAnswer, pickTraceQuiz, quizMaskedVariable } from '../../src/lib/trace/quiz';
 import type { ExecutionTrace, TraceStep, TraceVariable } from '../../src/lib/trace/types';
 
 function step(
@@ -69,6 +69,15 @@ describe('pickTraceQuiz', () => {
     expect(pickTraceQuiz(trace)).toBeNull();
   });
 
+  test('排除敲不出来的值：class 实例、Python repr、元组、None', () => {
+    const trace = traceOf([
+      step(0, [['node', 'ListNode { val: 1, next: null }'], ['py', '<__main__.Node object at 0x10>']]),
+      step(1, [['pair', '(1, 2)'], ['none', 'None'], ['dc', 'Node(val=1, next=None)']]),
+      step(2, [['sym', 'Symbol(x)'], ['dq', 'deque([1, 2])'], ['inf', 'inf']]),
+    ]);
+    expect(pickTraceQuiz(trace)).toBeNull();
+  });
+
   test('同一份轨迹永远出同一题', () => {
     const build = () =>
       traceOf([
@@ -105,6 +114,10 @@ describe('checkTraceQuizAnswer', () => {
 
   test('布尔不区分大小写', () => {
     expect(checkTraceQuizAnswer('true', 'TRUE')).toBe(true);
+    // Python 轨迹录的是 True / False
+    expect(checkTraceQuizAnswer('True', 'true')).toBe(true);
+    expect(checkTraceQuizAnswer('False', 'false')).toBe(true);
+    expect(checkTraceQuizAnswer('True', 'false')).toBe(false);
     expect(checkTraceQuizAnswer('false', 'False')).toBe(true);
     expect(checkTraceQuizAnswer('true', 'false')).toBe(false);
   });
@@ -120,5 +133,28 @@ describe('checkTraceQuizAnswer', () => {
   test('两个字的字符串不会被误当成数字', () => {
     expect(checkTraceQuizAnswer('01a', '01a')).toBe(true);
     expect(checkTraceQuizAnswer('01a', '1')).toBe(false);
+  });
+});
+
+describe('quizMaskedVariable', () => {
+  const steps = [
+    step(0, [['total', '0']]),
+    step(1, [['total', '6']]),
+    step(2, [['total', '6']]),
+    step(3, [['total', '6']]),
+    step(4, [['x', '1']], { fn: 'helper' }),
+  ];
+  const quiz = { stepIndex: 2, line: 3, fn: 'solve', variable: 'total', expected: '6' };
+
+  test('未作答时，测验所在函数的每一步都遮住（前后步骤可能是同一个值）', () => {
+    expect(quizMaskedVariable(quiz, steps[1], false)).toBe('total');
+    expect(quizMaskedVariable(quiz, steps[2], false)).toBe('total');
+    expect(quizMaskedVariable(quiz, steps[3], false)).toBe('total');
+  });
+
+  test('别的函数、作答之后、没有测验时都不遮', () => {
+    expect(quizMaskedVariable(quiz, steps[4], false)).toBeNull();
+    expect(quizMaskedVariable(quiz, steps[3], true)).toBeNull();
+    expect(quizMaskedVariable(null, steps[3], false)).toBeNull();
   });
 });

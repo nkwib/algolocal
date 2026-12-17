@@ -42,6 +42,11 @@ class TestRunner {
         description: 'Structural validation, stage verification and the save path for generated projects'
       },
       {
+        name: 'Adaptive Drills',
+        file: 'tests/drills',
+        description: 'Drill progress store, evidence aggregation, deterministic selection, and the curated probe content'
+      },
+      {
         name: 'Labkit Foundation',
         file: 'tests/labkit',
         description: 'The deterministic kernel and machine layer both labs stand on: virtual clock ordering, settle/deadlock detection, snapshots, VFS and the shell'

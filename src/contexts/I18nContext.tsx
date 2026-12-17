@@ -201,6 +201,8 @@ type Translations = {
   };
   /** 工程实战模块的文案，层级较深，这里不再逐字段展开 */
   engineering?: Record<string, any>;
+  /** 自适应练习的文案。有值时逐字段展开，这里保持宽松类型。 */
+  drills?: Record<string, any>;
   addProblem: {
     title: string;
     manualForm: string;

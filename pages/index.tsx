@@ -49,6 +49,7 @@ type Problem = {
   difficulty: string;
   tags: string[];
   description: { en: string; zh: string };
+  drill?: { drillId: string; stepId: string; hiddenFromList?: boolean };
 };
 
 const getDifficultyColor = (difficulty: string) => {
@@ -183,6 +184,9 @@ export default function Home() {
   // Filter and search logic
   const filteredProblems = useMemo(() => {
     return problems.filter(problem => {
+      // Drill 题不出现在普通题列表里，练习统计也不收它们的运行记录
+      if (problem.drill?.hiddenFromList) return false;
+
       // Search filter
       const searchLower = searchQuery.toLowerCase();
       const titleMatch = problem.title.en.toLowerCase().includes(searchLower) ||

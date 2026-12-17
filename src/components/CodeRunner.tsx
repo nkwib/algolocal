@@ -81,9 +81,20 @@ interface CodeRunnerProps {
   onTestResult?: (result: any) => void;
   showResults?: boolean;
   onCodeChange?: (code: string, language: string) => void;
+  /** drill 步骤在首次尝试前禁用 AI 解法按钮 */
+  disableAiSolution?: boolean;
+  /** 用户实际使用了 AI 解法：drill 页面据此记录辅助曝光（粘性） */
+  onAiAssistUsed?: () => void;
 }
 
-export default function CodeRunner({ problem, onTestResult, showResults = true, onCodeChange }: CodeRunnerProps) {
+export default function CodeRunner({
+  problem,
+  onTestResult,
+  showResults = true,
+  onCodeChange,
+  disableAiSolution,
+  onAiAssistUsed,
+}: CodeRunnerProps) {
   const { t } = useTranslation();
   const { locale } = useI18n();
   const { colorScheme } = useTheme();
@@ -497,6 +508,8 @@ export default function CodeRunner({ problem, onTestResult, showResults = true, 
 
   // Generate AI Solution
   const generateAISolution = async () => {
+    // 实际使用了 AI 解法：drill 场景下标记辅助曝光
+    onAiAssistUsed?.();
     setIsGeneratingSolution(true);
     setSolutionError(null);
     setConfirmModalOpen(false);
@@ -783,7 +796,7 @@ export default function CodeRunner({ problem, onTestResult, showResults = true, 
             <Tooltip label={t('codeRunner.aiSolutionTooltip')} position="bottom">
               <Button
                 onClick={handleAISolutionClick}
-                disabled={isGeneratingSolution || isRunning}
+                disabled={isGeneratingSolution || isRunning || !!disableAiSolution}
                 color="violet"
                 variant="light"
                 size="sm"

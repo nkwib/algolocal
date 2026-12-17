@@ -245,7 +245,7 @@ async function startNextServer() {
       dir: nextDir,
       // Turbopack 默认开启，但这个应用的 next.config.js 全是 webpack 定制
       // （wasm 规则、模块替换、xterm alias）。关掉，两边跑同一份配置。
-      turbo: false,
+      webpack: true,
     });
     
     const nextHandler = nextApp.getRequestHandler();

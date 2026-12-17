@@ -14,6 +14,8 @@
    */
   traceOpened?: boolean;
   aiUsed?: boolean;
+  /** 这次运行之前展开过参考题解（同样粘性；旧事件缺字段 = 未知） */
+  solutionViewed?: boolean;
   /** 从复习队列的冷复习入口进来的尝试 */
   coldResolve?: boolean;
 };
@@ -56,6 +58,7 @@ export function savePracticeAttemptEvents(events: PracticeAttemptEvent[]) {
 export function clearPracticeAttemptEvents() {
   if (typeof window === 'undefined') return;
   window.localStorage.removeItem(STORAGE_KEY);
+  window.dispatchEvent(new Event(PRACTICE_STATS_UPDATED_EVENT));
 }
 
 export function appendPracticeAttemptEvent(event: Omit<PracticeAttemptEvent, 'id' | 'ts'> & { ts?: string }) {
@@ -74,6 +77,7 @@ export function appendPracticeAttemptEvent(event: Omit<PracticeAttemptEvent, 'id
     totalExecutionTimeMs: event.totalExecutionTimeMs,
     traceOpened: event.traceOpened,
     aiUsed: event.aiUsed,
+    solutionViewed: event.solutionViewed,
     coldResolve: event.coldResolve,
   };
 

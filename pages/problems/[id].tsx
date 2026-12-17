@@ -72,9 +72,13 @@ export default function ProblemPage() {
   // 旧事件没有这些字段，读取端按「未知」处理，不会误发「无外援」。
   const usedTraceRef = useRef(false);
   const usedAiRef = useRef(false);
+  const solutionViewedRef = useRef(false);
   useEffect(() => {
     usedTraceRef.current = false;
     usedAiRef.current = false;
+    solutionViewedRef.current = false;
+    // 换题时收起题解，否则上一题展开的状态会带过来、却没记成「看过题解」
+    setShowSolution(false);
   }, [id]);
   
   // Handle code changes from CodeRunner
@@ -264,6 +268,7 @@ export default function ProblemPage() {
         totalExecutionTimeMs: result.performance?.totalExecutionTime,
         traceOpened: usedTraceRef.current,
         aiUsed: usedAiRef.current,
+        solutionViewed: solutionViewedRef.current,
         coldResolve: cold,
       });
     }
@@ -570,6 +575,7 @@ export default function ProblemPage() {
                             if (problem?.drill && drillId && drillStepId) {
                               revealAid(drillId, drillStepIds, drillStepId);
                             }
+                            if (!showSolution) solutionViewedRef.current = true;
                             setShowSolution(!showSolution);
                           }}
                         >
@@ -618,6 +624,7 @@ export default function ProblemPage() {
                             if (problem?.drill && drillId && drillStepId) {
                               revealAid(drillId, drillStepIds, drillStepId);
                             }
+                            if (!showSolution) solutionViewedRef.current = true;
                             setShowSolution(!showSolution);
                           }}
                         >

@@ -678,7 +678,8 @@
     "saving": "Saving…",
     "savedJustNow": "Saved just now",
     "savedMinutes": "Saved {{minutes}}m ago",
-    "autosaveOn": "Autosave on"
+    "autosaveOn": "Autosave on",
+    "notSavedCold": "Not saved (cold re-solve)"
   },
   "find": {
     "placeholder": "Find in page",

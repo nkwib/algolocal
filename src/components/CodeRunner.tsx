@@ -44,7 +44,7 @@ import {
   loadEditorPrefs,
   saveEditorPrefs,
 } from '../lib/editorPrefs';
-import { clearDraft, initialCodeFor, persistDraft } from '../lib/problemDrafts';
+import { clearDraft, draftStatus, initialCodeFor, persistDraft } from '../lib/problemDrafts';
 import { useAiConfig } from '../hooks/useAiConfig';
 import { readableErrorBody } from '../lib/errorBody';
 import { splitTextStreamError } from '../lib/textStreamProtocol';
@@ -182,7 +182,7 @@ export default function CodeRunner({
     persistDraft(problem.id, pending.language, pending.code, template, cold);
 
     setIsSaving(false);
-    setSavedAt(Date.now());
+    if (!cold) setSavedAt(Date.now());
   }, [problem.id, template, cold]);
 
   /**
@@ -493,7 +493,7 @@ export default function CodeRunner({
     // 冷复习里「还原」只清编辑器，不动已经保存的那份草稿
     if (!cold) clearDraft(problem.id, selectedLanguage);
     pendingRef.current = null;
-    setSavedAt(Date.now());
+    if (!cold) setSavedAt(Date.now());
     setIsSaving(false);
   }, [problem.id, selectedLanguage, template, cold]);
 
@@ -509,12 +509,11 @@ export default function CodeRunner({
   }, [savedAt]);
 
   const savedLabel = useMemo(() => {
-    if (isSaving) return t('editor.saving');
-    if (!savedAt) return t('editor.autosaveOn');
-    const seconds = Math.max(0, Math.round((now - savedAt) / 1000));
-    if (seconds < 45) return t('editor.savedJustNow');
-    return t('editor.savedMinutes', { minutes: Math.max(1, Math.round(seconds / 60)) });
-  }, [isSaving, now, savedAt, t]);
+    const status = draftStatus({ cold, isSaving, savedAt, nowMs: now });
+    return status.key === 'editor.savedMinutes'
+      ? t(status.key, { minutes: status.minutes })
+      : t(status.key);
+  }, [cold, isSaving, now, savedAt, t]);
 
   // Generate AI Solution
   const generateAISolution = async () => {

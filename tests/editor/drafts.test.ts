@@ -6,6 +6,7 @@
  */
 import {
   clearDraft,
+  draftStatus,
   draftedProblemIds,
   initialCodeFor,
   loadDraft,
@@ -179,5 +180,24 @@ describe('problem drafts', () => {
     delete (global as any).window;
     expect(loadDraft('two-sum', 'javascript')).toBeNull();
     expect(() => saveDraft('two-sum', 'javascript', 'x')).not.toThrow();
+  });
+});
+
+describe('draftStatus', () => {
+  const now = 1_000_000;
+
+  test('冷复习不落盘：永远不显示「已保存」或「保存中」', () => {
+    expect(draftStatus({ cold: true, isSaving: false, savedAt: now, nowMs: now })).toEqual({ key: 'editor.notSavedCold' });
+    expect(draftStatus({ cold: true, isSaving: true, savedAt: undefined, nowMs: now })).toEqual({ key: 'editor.notSavedCold' });
+  });
+
+  test('正常模式按保存时间显示', () => {
+    expect(draftStatus({ cold: false, isSaving: true, savedAt: now, nowMs: now }).key).toBe('editor.saving');
+    expect(draftStatus({ cold: false, isSaving: false, savedAt: undefined, nowMs: now }).key).toBe('editor.autosaveOn');
+    expect(draftStatus({ cold: false, isSaving: false, savedAt: now - 10_000, nowMs: now }).key).toBe('editor.savedJustNow');
+    expect(draftStatus({ cold: false, isSaving: false, savedAt: now - 180_000, nowMs: now })).toEqual({
+      key: 'editor.savedMinutes',
+      minutes: 3,
+    });
   });
 });

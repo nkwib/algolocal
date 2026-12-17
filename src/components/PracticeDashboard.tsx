@@ -54,7 +54,10 @@ export function PracticeDashboard({ problems }: { problems: ProblemLite[] }) {
     const onUpdated = () => setEventsVersion((v) => v + 1);
     window.addEventListener('storage', onStorage);
     window.addEventListener(PRACTICE_STATS_UPDATED_EVENT, onUpdated as any);
-    return () => window.removeEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener(PRACTICE_STATS_UPDATED_EVENT, onUpdated as any);
+    };
   }, []);
 
   const data = useMemo(() => {

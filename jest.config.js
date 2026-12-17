@@ -32,8 +32,17 @@ const customJestConfig = {
  */
 module.exports = async () => {
   const config = await createJestConfig(customJestConfig)()
+
+  // next/jest 默认整个 node_modules 都不转译，而 @marcbachmann/cel-js 是纯 ESM 包，
+  // 不转译的话 jest 30 会直接抛「Must use import to load ES Module」。
+  // next 16 的默认 pattern 是带零宽断言的 pnpm 变体（"(?!(geist|...)/"），
+  // 把 @marcbachmann 塞进它的例外列表；没有例外列表的旧格式则保持老写法。
   config.transformIgnorePatterns = (config.transformIgnorePatterns || []).map((pattern) =>
-    pattern === '/node_modules/' ? '/node_modules/(?!@marcbachmann/)' : pattern
+    typeof pattern === 'string' && pattern.includes('(?!(geist|')
+      ? pattern.replace('(?!(geist|', '(?!(geist|@marcbachmann|')
+      : pattern === '/node_modules/'
+        ? '/node_modules/(?!@marcbachmann/)'
+        : pattern
   )
   /*
    * Pyodide 的运行时资产被 copy-lab-assets.js 拷进了 public/，也就是**项目内**，

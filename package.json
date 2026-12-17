@@ -115,7 +115,7 @@
     "remark-math": "^6.0.0",
     "tree-sitter-bash": "^0.25.1",
     "tree-sitter-cuda": "0.21.1",
-    "typescript": "5.1.6",
+    "typescript": "5.9.3",
     "web-tree-sitter": "^0.27.3"
   },
   "devDependencies": {
@@ -124,8 +124,8 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/supertest": "^7.2.1",
-    "electron": "^31.0.0",
-    "electron-builder": "^24.9.1",
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0",
     "jest": "^30.5.2",
     "jest-environment-node": "^30.5.2",
     "png-to-ico": "^3.0.2",

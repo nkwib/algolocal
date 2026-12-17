@@ -73,7 +73,7 @@ export default function RenderPreview({ files, project, stageIndex, entryPrefix 
           if (event.data.error) { fail(event.data.error); return; }
           const pixels = event.data.pixels;
           if (!(pixels instanceof Uint8ClampedArray) || pixels.length !== width * height * 4) { fail('Invalid preview frame'); return; }
-          canvasRef.current?.getContext('2d')?.putImageData(new ImageData(pixels, width, height), 0, 0);
+          canvasRef.current?.getContext('2d')?.putImageData(new ImageData(pixels as Uint8ClampedArray<ArrayBuffer>, width, height), 0, 0);
           setStatus('live');
           const now = performance.now();
           if (now - lastStats > 500) { setDuration(event.data.duration); lastStats = now; }

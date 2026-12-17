@@ -114,7 +114,7 @@ export class CliRuntime {
 
   private async compile(): Promise<WebAssembly.Module> {
     if (this.options.module) return this.options.module;
-    if (this.options.bytes) return WebAssembly.compile(this.options.bytes);
+    if (this.options.bytes) return WebAssembly.compile(this.options.bytes as Uint8Array<ArrayBuffer>);
 
     const url = this.options.url ?? CLI_WASM_URL;
     const cache = this.options.cache === false
@@ -127,7 +127,7 @@ export class CliRuntime {
       ? await cache.get(url, signature ?? OFFLINE_SIGNATURE)
       : undefined;
     if (hit?.module) return hit.module;
-    if (hit?.bytes) return WebAssembly.compile(hit.bytes);
+    if (hit?.bytes) return WebAssembly.compile(hit.bytes as Uint8Array<ArrayBuffer>);
 
     /**
      * `cache: 'no-store'` 不是可有可无的。

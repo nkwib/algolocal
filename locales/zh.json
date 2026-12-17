@@ -789,5 +789,14 @@
       "stretch-completed": "拓展练习已完成。用同样的纪律去解决新的题目。",
       "resume": "接着上次的进度继续。"
     }
+  },
+  "review": {
+    "cardTitle": "复习队列",
+    "solveButton": "重做",
+    "overdue": "逾期 {{days}} 天",
+    "lastFailed": "上次没有全过",
+    "empty": "暂时没有到期的题型。",
+    "nextInDays": "下一次复习在 {{days}} 天后。",
+    "hint": "到期题型里换一道最久没碰过的题重做。"
   }
 }

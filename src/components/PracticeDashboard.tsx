@@ -26,6 +26,7 @@ import {
 import { SparkBarChart } from './SparkBarChart';
 import { ContributionHeatmap } from './ContributionHeatmap';
 import { DrillRecommendationCard } from './DrillRecommendationCard';
+import { ReviewQueueCard } from './ReviewQueueCard';
 
 type ProblemLite = {
   id: string;
@@ -118,6 +119,7 @@ export function PracticeDashboard({ problems }: { problems: ProblemLite[] }) {
   return (
     <Paper withBorder p="md" radius="md">
       <DrillRecommendationCard problems={problems} />
+      <ReviewQueueCard problems={problems} />
       <Group justify="space-between" align="center" mb="sm">
         <div>
           <Title order={4}>{t('homepage.stats.title')}</Title>

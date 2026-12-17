@@ -299,6 +299,8 @@ export function useTestcases({
   };
 }
 
+const INFO_NOTE_MS = 6000;
+
 const ADD_ERROR_REASONS = new Set([
   'bad-request',
   'not-found',
@@ -396,6 +398,13 @@ export default function TestcasePanel({
   const { cases, active, view, prefs, results, reference } = state;
   const current = cases[active];
   const collapsed = prefs.collapsed;
+
+  // 信息提示几秒后自动收起，否则在默认高度下会把结果挤出可视区；错误要用户自己关
+  useEffect(() => {
+    if (note?.kind !== 'info') return;
+    const timer = setTimeout(() => setNote(null), INFO_NOTE_MS);
+    return () => clearTimeout(timer);
+  }, [note]);
 
   // 换题或卸载时停掉还在流的生成请求，结果不能落到别的题上
   useEffect(() => {

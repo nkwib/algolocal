@@ -480,7 +480,7 @@ sys.stderr = _stderr_backup
 /**
  * 从模板提取函数名
  */
-function extractFunctionName(template: string, language: string): string {
+export function extractFunctionName(template: string, language: string): string {
   switch (language) {
     case 'python': {
       const match = template.match(/def\s+(\w+)\s*\(/);
@@ -500,17 +500,24 @@ function extractFunctionName(template: string, language: string): string {
 }
 
 /**
+ * 严格解析测试输入：任何一段解析不了就抛出。
+ *
+ * 自定义用例要用它：宽松版本会把写错的输入整个当成一个字符串参数，
+ * 用户看到的是一个莫名其妙的运行结果，而不是「输入写错了」。
+ */
+export function parseTestInputStrict(input: string): any[] {
+  if (input.includes(',')) {
+    return splitCommaNotInBrackets(input).map(part => JSON.parse(part.trim()));
+  }
+  return [JSON.parse(input)];
+}
+
+/**
  * 解析测试输入
  */
 export function parseTestInput(input: string): any[] {
   try {
-    // 处理多个参数的情况
-    if (input.includes(',')) {
-      const parts = splitCommaNotInBrackets(input);
-      return parts.map(part => JSON.parse(part.trim()));
-    } else {
-      return [JSON.parse(input)];
-    }
+    return parseTestInputStrict(input);
   } catch {
     return [input];
   }
@@ -726,6 +733,105 @@ export function deepEqual(a: any, b: any): boolean {
   return a === b;
 }
 
+const SUPPORTED_LANGUAGES = ['javascript', 'typescript', 'python'];
+
+type ExecutionOutcome = { result: any; error: string | null; executionTime: number };
+
+function functionNameFor(problem: any, language: string): string {
+  const templateKey = language === 'javascript' ? 'js' : language;
+  return extractFunctionName(problem.template?.[templateKey] || '', language);
+}
+
+async function executeForLanguage(
+  language: string,
+  code: string,
+  args: any[],
+  isLinkedListProblem: boolean,
+  functionName: string,
+  collector: ConsoleCollector
+): Promise<ExecutionOutcome> {
+  if (language === 'javascript') {
+    return executeJavaScript(code, args, isLinkedListProblem, collector);
+  }
+  if (language === 'typescript') {
+    return executeTypeScript(code, args, isLinkedListProblem, collector);
+  }
+  if (language === 'python') {
+    return executePython(code, args, functionName, collector);
+  }
+  throw new Error(`Unsupported language: ${language}`);
+}
+
+export interface CustomCaseInput {
+  id: string;
+  input: string;
+}
+
+export interface CustomCaseRun {
+  id: string;
+  input: string;
+  actual: unknown;
+  error: string | null;
+  logs: ConsoleLogEntry[];
+  executionTime: number;
+}
+
+/**
+ * 跑用户自己写的输入：每条只跑一次，不做基准测试，也不碰 problem.tests。
+ * 纯函数版本，React 之外（node 测试）也能直接调用。
+ */
+export async function runCustomCasesPure(
+  problem: any,
+  code: string,
+  language: string,
+  cases: CustomCaseInput[]
+): Promise<CustomCaseRun[]> {
+  const isLinkedListProblem = Boolean(problem.tags?.includes('linked-list'));
+  const functionName = functionNameFor(problem, language);
+  const runs: CustomCaseRun[] = [];
+
+  for (const testCase of cases) {
+    const collector = createConsoleCollector('user');
+    const base = { id: testCase.id, input: testCase.input };
+
+    let args: any[];
+    try {
+      args = parseTestInputStrict(testCase.input);
+    } catch (error: any) {
+      runs.push({ ...base, actual: null, error: `Invalid input: ${error?.message || String(error)}`, logs: [], executionTime: 0 });
+      continue;
+    }
+
+    let outcome: ExecutionOutcome;
+    try {
+      outcome = await executeForLanguage(language, code, args, isLinkedListProblem, functionName, collector);
+    } catch (error: any) {
+      outcome = { result: null, error: error?.message || String(error), executionTime: 0 };
+    }
+
+    let actual = outcome.result;
+    let failure = outcome.error;
+    if (!failure && actual && typeof actual.then === 'function') {
+      try {
+        actual = await actual;
+      } catch (error: any) {
+        failure = error?.message || String(error);
+        actual = null;
+      }
+    }
+
+    runs.push({
+      ...base,
+      actual: failure ? null : actual,
+      error: failure,
+      logs: collector.entries,
+      executionTime: Math.round(outcome.executionTime * 100) / 100,
+    });
+  }
+
+  return runs;
+}
+
 /**
  * WASM 执行器 Hook
  */
@@ -803,9 +909,8 @@ export function useWasmExecutor() {
 
     try {
       // 验证语言是否支持
-      const supportedLanguages = ['javascript', 'typescript', 'python'];
-      if (!supportedLanguages.includes(language)) {
-        throw new Error(`Language "${language}" is not supported. Supported languages: ${supportedLanguages.join(', ')}`);
+      if (!SUPPORTED_LANGUAGES.includes(language)) {
+        throw new Error(`Language "${language}" is not supported. Supported languages: ${SUPPORTED_LANGUAGES.join(', ')}`);
       }
 
       const tests = problem.tests || [];
@@ -815,11 +920,7 @@ export function useWasmExecutor() {
       const allExecutionTimes: number[] = [];
 
       const isLinkedListProblem = problem.tags?.includes('linked-list');
-      const templateKey = language === 'javascript' ? 'js' : language;
-      const functionName = extractFunctionName(
-        problem.template?.[templateKey] || '',
-        language
-      );
+      const functionName = functionNameFor(problem, language);
 
       for (const test of tests) {
         // 每条用例一个收集器，日志才能和用例对上号。
@@ -842,15 +943,7 @@ export function useWasmExecutor() {
             const runCollector = captureThisRun ? collector : createConsoleCollector('user');
             captureThisRun = false;
 
-            if (language === 'javascript') {
-              return executeJavaScript(code, freshArgs, isLinkedListProblem, runCollector);
-            } else if (language === 'typescript') {
-              return executeTypeScript(code, freshArgs, isLinkedListProblem, runCollector);
-            } else if (language === 'python') {
-              return executePython(code, freshArgs, functionName, runCollector);
-            } else {
-              throw new Error(`Unsupported language: ${language}`);
-            }
+            return executeForLanguage(language, code, freshArgs, isLinkedListProblem, functionName, runCollector);
           };
 
           // 使用基准测试方法执行多次运行
@@ -955,7 +1048,21 @@ export function useWasmExecutor() {
    * 获取支持的语言列表
    */
   const getSupportedLanguages = useCallback((): string[] => {
-    return ['javascript', 'typescript', 'python'];
+    return [...SUPPORTED_LANGUAGES];
+  }, []);
+
+  const runCustomCases = useCallback(async (
+    problem: any,
+    code: string,
+    language: string,
+    cases: CustomCaseInput[]
+  ): Promise<CustomCaseRun[]> => {
+    setIsLoading(true);
+    try {
+      return await runCustomCasesPure(problem, code, language, cases);
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
 
   /**
@@ -970,20 +1077,30 @@ export function useWasmExecutor() {
     code: string,
     language: string,
     testIndex: number = 0,
-    breakpoints: Breakpoint[] = []
+    breakpoints: Breakpoint[] = [],
+    input?: string
   ): Promise<{ trace: ExecutionTrace; result: any; error: string | null; logs: ConsoleLogEntry[] }> => {
-    const test = (problem.tests || [])[testIndex];
-    if (!test) {
-      return { trace: { ...emptyTrace(), error: 'No such test case' }, result: null, error: 'No such test case', logs: [] };
+    let args: any[];
+    if (input !== undefined) {
+      // 自定义用例：和 runCustomCases 一样严格解析，写错的输入直接报出来
+      try {
+        args = parseTestInputStrict(input);
+      } catch (error: any) {
+        const message = `Invalid input: ${error?.message || String(error)}`;
+        return { trace: { ...emptyTrace(), error: message }, result: null, error: message, logs: [] };
+      }
+    } else {
+      const test = (problem.tests || [])[testIndex];
+      if (!test) {
+        return { trace: { ...emptyTrace(), error: 'No such test case' }, result: null, error: 'No such test case', logs: [] };
+      }
+      args = parseTestInput(test.input);
     }
 
-    const args = parseTestInput(test.input);
     const collector = createConsoleCollector('user');
 
     if (language === 'python') {
-      const templateKey = 'python';
-      const functionName = extractFunctionName(problem.template?.[templateKey] || '', 'python');
-      return await tracePython(code, args, functionName, collector, breakpoints);
+      return await tracePython(code, args, functionNameFor(problem, 'python'), collector, breakpoints);
     }
 
     // JS / TS：先插桩，再按平常的方式跑
@@ -1031,6 +1148,7 @@ export function useWasmExecutor() {
 
   return {
     runTests,
+    runCustomCases,
     traceExecution,
     isLoading,
     runtimeStatus,

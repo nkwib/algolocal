@@ -33,16 +33,24 @@ const IGNORED_NAMES = new Set([
  * 值是 formatConsoleValue 的产物：顶层字符串不加引号，所以「像数字」
  * 和「真的是数字」在轨迹里本来就分不开，这里按字符串形态判断即可。
  * 以 [ 或 { 开头的一律当容器排除；这是启发式，宁可少出题也别出无法判分的题。
+ * Python 轨迹存的是 repr：元组、<object at 0x…>、Node(val=1) 这类同样敲不出来。
  */
+const UNTYPEABLE_PATTERNS: RegExp[] = [
+  /^[[{(<]/, // 数组、对象、元组、<Node object at 0x...>
+  /^[\w$.]+\(/, // Set(1) {...}、Map(...)、Symbol(x)、Node(val=1)、deque([...])
+  /^[\w$]+ \{/, // class 实例：ListNode { val: 1, ... }
+];
+const UNTYPEABLE_VALUES = new Set([
+  'NaN', 'Infinity', '-Infinity', 'null', 'undefined',
+  'None', 'nan', 'inf', '-inf', 'Ellipsis',
+]);
+
 function isScalarValue(value: string): boolean {
   if (!value) return false;
   if (value.length > 40) return false;
   if (value.includes('\n')) return false;
-  if (value.startsWith('[') || value.startsWith('{')) return false;
-  if (value.startsWith('Set(') || value.startsWith('Map(')) return false;
-  if (value === 'NaN' || value === 'Infinity' || value === '-Infinity') return false;
-  if (value === 'null' || value === 'undefined') return false;
-  return true;
+  if (UNTYPEABLE_VALUES.has(value)) return false;
+  return !UNTYPEABLE_PATTERNS.some((pattern) => pattern.test(value));
 }
 
 function isEligibleName(name: string): boolean {
@@ -118,9 +126,27 @@ export function checkTraceQuizAnswer(expected: string, raw: string): boolean {
     return Number(given) === Number(target);
   }
 
-  if (target === 'true' || target === 'false') {
-    return given.toLowerCase() === target;
+  // JS 录的是 true/false，Python 录的是 True/False
+  const targetLower = target.toLowerCase();
+  if (targetLower === 'true' || targetLower === 'false') {
+    return given.toLowerCase() === targetLower;
   }
 
   return stripSurroundingQuotes(given) === stripSurroundingQuotes(target);
+}
+
+/**
+ * 未作答时要遮住的变量名；不用遮返回 null。
+ *
+ * 遮住的是测验所在函数的每一步，而不只是测验那一步：
+ * 同一个值往往在前后几步里原样出现（循环结束后不再变、或者早就是这个值），
+ * 只遮一步等于没遮。
+ */
+export function quizMaskedVariable(
+  quiz: TraceQuiz | null,
+  step: TraceStep | undefined,
+  answered: boolean
+): string | null {
+  if (!quiz || answered || !step) return null;
+  return step.fn === quiz.fn ? quiz.variable : null;
 }

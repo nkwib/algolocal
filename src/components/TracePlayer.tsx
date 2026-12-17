@@ -21,7 +21,7 @@ import {
 } from '@tabler/icons-react';
 import { useTranslation } from '../contexts/I18nContext';
 import { continueRun, firstHit, stepInto, stepOut, stepOver } from '../lib/trace/navigate';
-import { pickTraceQuiz } from '../lib/trace/quiz';
+import { pickTraceQuiz, quizMaskedVariable, type TraceQuiz } from '../lib/trace/quiz';
 import type { Breakpoint, ExecutionTrace, TraceStep } from '../lib/trace/types';
 import TraceQuizPanel, { type TraceQuizResult } from './TraceQuizPanel';
 
@@ -55,10 +55,9 @@ export default function TracePlayer({ trace, source = '', sourceOf, breakpoints 
 
   // 每次换轨迹重新出题；同一份轨迹只出一题，答过就揭晓
   const quiz = useMemo(() => pickTraceQuiz(trace), [trace]);
-  const [quizResult, setQuizResult] = useState<TraceQuizResult | null>(null);
-  useEffect(() => {
-    setQuizResult(null);
-  }, [quiz]);
+  // 结果和出题绑定：换题后的第一帧旧结果就失效，不会把新题答案闪出来
+  const [quizAnswer, setQuizAnswer] = useState<{ quiz: TraceQuiz; result: TraceQuizResult } | null>(null);
+  const quizResult = quiz && quizAnswer?.quiz === quiz ? quizAnswer.result : null;
 
   const steps = trace.steps;
   const total = steps.length;
@@ -103,11 +102,8 @@ export default function TracePlayer({ trace, source = '', sourceOf, breakpoints 
 
   const hitCount = steps.filter((step) => step.hit).length;
 
-  // 还没作答时，把测验那一步的目标变量遮住：否则拖到那一步就直接看答案了
-  const maskedVariable =
-    quiz && quizResult === null && Math.min(index, total - 1) === quiz.stepIndex
-      ? quiz.variable
-      : null;
+  // 还没作答时，把测验所在函数里的目标变量遮住：否则拖到那一步（或前后几步）就直接看答案了
+  const maskedVariable = quizMaskedVariable(quiz, current, quizResult !== null);
 
   return (
     <Stack gap="sm">
@@ -279,9 +275,10 @@ export default function TracePlayer({ trace, source = '', sourceOf, breakpoints 
 
       {quiz && (
         <TraceQuizPanel
+          key={`${quiz.stepIndex}:${quiz.fn}:${quiz.variable}:${quiz.expected}`}
           quiz={quiz}
           result={quizResult}
-          onSubmit={setQuizResult}
+          onSubmit={(result) => setQuizAnswer({ quiz, result })}
           onJump={() => setIndex(Math.max(0, Math.min(total - 1, quiz.stepIndex)))}
         />
       )}

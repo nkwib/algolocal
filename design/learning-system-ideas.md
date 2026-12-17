@@ -112,6 +112,10 @@ at d >= 30 days. Scheduler: grow H on clean passes (x1.5 when d>3d), halve on fa
 review when predicted recall hits 0.85 (`d_next ~ 0.23*H`, cap 1-90d). Serve the
 least-recently-seen problem of a due pattern.
 
+The shipped `src/lib/mastery/model.ts` is intentionally looser than this spec (p_hat >= 0.85,
+evidence above the prior >= 6, no 30-day cold-solve gate, H clamped to 1-60 days) so the gauge
+moves at n=1; tighten it once trace and timing data exist.
+
 Why not Elo/IRT/BKT/deep models: pairwise matchmaking, unidentified item parameters at n=1
 with 35 items, no forgetting, and data volume respectively. This is the honest n=1 model.
 

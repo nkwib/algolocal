@@ -27,6 +27,11 @@ class TestRunner {
         description: 'Per-problem, per-language code draft persistence'
       },
       {
+        name: 'Custom Tests',
+        file: 'tests/customTests',
+        description: 'Custom case execution, input validation, reference-computed expected values and per-problem case storage'
+      },
+      {
         name: 'Review Queue',
         file: 'tests/review',
         description: 'Spaced re-solve queue and session planning: due patterns, vehicle problems and the new/review/variant split'

@@ -106,7 +106,7 @@
     "react": "18.2.0",
     "react-dom": "18.2.0",
     "react-markdown": "^10.1.0",
-    "react-syntax-highlighter": "^15.6.3",
+    "react-syntax-highlighter": "^16.1.2",
     "recharts": "^3.6.0",
     "rehype-katex": "^7.0.1",
     "rehype-mermaid": "^3.0.0",
@@ -116,7 +116,7 @@
     "tree-sitter-bash": "^0.25.1",
     "tree-sitter-cuda": "0.21.1",
     "typescript": "5.1.6",
-    "web-tree-sitter": "^0.26.13"
+    "web-tree-sitter": "^0.27.3"
   },
   "devDependencies": {
     "@types/jest": "^29.5.14",

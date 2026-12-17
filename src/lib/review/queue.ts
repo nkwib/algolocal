@@ -21,6 +21,12 @@ export interface ReviewProblemLite {
   title: { en: string; zh: string };
   difficulty: string;
   tags?: string[];
+  /** Drill 题（hiddenFromList）不进普通题列表，也不该被复习或编排推荐 */
+  drill?: { hiddenFromList?: boolean };
+}
+
+export function isListedProblem(problem: ReviewProblemLite): boolean {
+  return Boolean(problem) && !problem.drill?.hiddenFromList;
 }
 
 export interface ReviewQueueItem {
@@ -66,7 +72,7 @@ function aggregateByTag(
 ): Map<string, TagAggregate> {
   const tagsByProblem = new Map<string, string[]>();
   for (const problem of problems) {
-    if (!problem || typeof problem.id !== 'string') continue;
+    if (!isListedProblem(problem) || typeof problem.id !== 'string') continue;
     const tags = Array.isArray(problem.tags)
       ? problem.tags.filter((tag) => typeof tag === 'string')
       : [];

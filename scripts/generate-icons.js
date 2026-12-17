@@ -28,12 +28,12 @@ async function generateIcons() {
   }
 
   try {
-    pngToIco = require('png-to-ico');
+    pngToIco = (await import('png-to-ico')).default;
   } catch (e) {
     console.log('Installing png-to-ico for Windows icon generation...');
     const { execSync } = require('child_process');
     execSync('npm install png-to-ico --save-dev', { stdio: 'inherit' });
-    pngToIco = require('png-to-ico');
+    pngToIco = (await import('png-to-ico')).default;
   }
 
   const svgPath = path.join(__dirname, '../public/favicon.svg');

@@ -46,6 +46,8 @@ module.exports = {
     'src/**/*',
     'styles/**/*',
     '.next/**/*',
+    '!.next/dev/**',
+    '!.next/cache/**',
     'public/**/*',
     // public/{labkit,gpulab,opslab} 是构建产物的落脚点，不是源码目录。这里改成白名单：
     // 通配符会把别人工作区里遗留的旧产物一起打进包 —— 早先那个 120MB 的
@@ -228,7 +230,7 @@ module.exports = {
       }
     ],
     darkModeSupport: true,
-    notarize: canNotarize ? { teamId: process.env.APPLE_TEAM_ID } : false
+    notarize: canNotarize
   },
   
   // DMG 配置

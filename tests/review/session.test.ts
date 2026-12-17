@@ -94,4 +94,35 @@ describe('buildSessionPlan', () => {
       buildSessionPlan(events, problems, { nowMs: NOW })
     );
   });
+
+  test('变体退回未做过的题时不和新题重复', () => {
+    const pair: ReviewProblemLite[] = [
+      { id: 'x1', title: { en: 'X1', zh: 'X1' }, difficulty: 'Easy', tags: ['x'] },
+      { id: 'x2', title: { en: 'X2', zh: 'X2' }, difficulty: 'Easy', tags: ['x'] },
+    ];
+    const plan = buildSessionPlan([ev('x1', 10 * DAY, true)], pair, { nowMs: NOW });
+    expect(plan.review).toEqual({ problemId: 'x1', tag: 'x' });
+    expect(plan.newProblem).toEqual({ problemId: 'x2', tag: 'x' });
+    expect(plan.variant).toBeNull();
+  });
+
+  test('Drill 题（hiddenFromList）不会被推荐成新题、复习或变体', () => {
+    const withDrills: ReviewProblemLite[] = [
+      ...problems,
+      { id: 'drill-a', title: { en: 'DA', zh: 'DA' }, difficulty: 'Easy', tags: ['array'], drill: { hiddenFromList: true } },
+      { id: 'drill-z', title: { en: 'DZ', zh: 'DZ' }, difficulty: 'Easy', tags: ['aaa'], drill: { hiddenFromList: true } },
+    ];
+    const fresh = buildSessionPlan([], withDrills, { nowMs: NOW });
+    expect(fresh.newProblem).toEqual({ problemId: 'a1', tag: 'array' });
+
+    const events = [ev('a1', 10 * DAY, true), ev('a2', 10 * DAY, true), ev('a3', 10 * DAY, true)];
+    const plan = buildSessionPlan(events, withDrills, { nowMs: NOW });
+    const ids = [plan.newProblem?.problemId, plan.review?.problemId, plan.variant?.problemId];
+    expect(ids).not.toContain('drill-a');
+    expect(ids).not.toContain('drill-z');
+
+    // 旧版本若记过 drill 的运行，也不让它成为复习载体
+    const drillOnly = buildSessionPlan([ev('drill-a', 10 * DAY, true)], withDrills, { nowMs: NOW });
+    expect(drillOnly.review).toBeNull();
+  });
 });

@@ -678,7 +678,8 @@
     "saving": "保存中…",
     "savedJustNow": "已保存 · 刚刚",
     "savedMinutes": "已保存 · {{minutes}} 分钟前",
-    "autosaveOn": "自动保存已开启"
+    "autosaveOn": "自动保存已开启",
+    "notSavedCold": "不保存（冷复习）"
   },
   "find": {
     "placeholder": "在页面中查找",

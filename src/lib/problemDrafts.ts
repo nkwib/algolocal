@@ -118,3 +118,25 @@ export function persistDraft(
   if (code === template) clearDraft(problemId, language);
   else saveDraft(problemId, language, code);
 }
+
+export type DraftStatus =
+  | { key: 'editor.notSavedCold' }
+  | { key: 'editor.saving' }
+  | { key: 'editor.autosaveOn' }
+  | { key: 'editor.savedJustNow' }
+  | { key: 'editor.savedMinutes'; minutes: number };
+
+/** 编辑器状态栏的保存提示。冷复习不落盘，不能显示「已保存」。 */
+export function draftStatus(state: {
+  cold: boolean;
+  isSaving: boolean;
+  savedAt: number | undefined;
+  nowMs: number;
+}): DraftStatus {
+  if (state.cold) return { key: 'editor.notSavedCold' };
+  if (state.isSaving) return { key: 'editor.saving' };
+  if (!state.savedAt) return { key: 'editor.autosaveOn' };
+  const seconds = Math.max(0, Math.round((state.nowMs - state.savedAt) / 1000));
+  if (seconds < 45) return { key: 'editor.savedJustNow' };
+  return { key: 'editor.savedMinutes', minutes: Math.max(1, Math.round(seconds / 60)) };
+}

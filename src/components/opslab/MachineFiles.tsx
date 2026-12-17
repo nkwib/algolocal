@@ -43,7 +43,7 @@ export default function MachineFiles({ files, activePath, onSelect, root = '/roo
           label={path.slice(root.length + 1)}
           leftSection={/\.(ya?ml|json|md|sh|txt)$/.test(path) ? <IconFileText size={13} /> : <IconFile size={13} />}
           onClick={() => onSelect(path)}
-          styles={{ label: { fontSize: 12, fontFamily: 'var(--mantine-font-family-monospace)' } }}
+          classNames={{ label: 'navlink-mono' }}
           py={4}
         />
       ))}

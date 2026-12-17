@@ -181,7 +181,7 @@ export default function StagePanel({
             </Text>
             {extensionOpen ? <IconChevronUp size={14} /> : <IconChevronDown size={14} />}
           </Group>
-          <Collapse in={extensionOpen}>
+          <Collapse expanded={extensionOpen}>
             <MarkdownRenderer content={pick(stage.extension)} />
           </Collapse>
         </Card>

@@ -710,3 +710,89 @@ a {
   background: transparent;
   border: 2px solid #e5484d;
 }
+
+/* ---------- Mantine 9：styles prop 迁移出来的类 ----------
+   v8 起 `styles` prop 被移除，这些类承接原来就地写的样式。
+   走进每一项前先翻 8.x→9.x 迁移指南，别凭空改。 */
+
+.mono-input {
+  font-family: var(--mantine-font-family-monospace, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+}
+
+.navlink-mono {
+  font-size: 12px;
+  font-family: var(--mantine-font-family-monospace, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+}
+
+.alert-msg-pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.quickopen-modal-body {
+  padding: 0;
+}
+
+.quickopen-input {
+  border-bottom: 1px solid var(--app-border);
+  border-radius: 0;
+}
+
+.chat-modal-body-60 {
+  padding: 0;
+  height: 60vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-modal-body-66 {
+  padding: 0;
+  height: 66vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.compose-modal-content {
+  display: flex;
+  flex-direction: column;
+}
+
+.edit-modal-body {
+  max-height: calc(100vh - 200px);
+  overflow-y: auto;
+}
+
+.overview-modal-body {
+  padding: 0;
+  background: var(--app-bg);
+}
+
+.overview-modal-content {
+  overflow: hidden;
+  border: 1px solid var(--app-border);
+  box-shadow: var(--app-shadow);
+}
+
+.overview-modal-content--mobile {
+  overflow: hidden;
+  border: none;
+  box-shadow: var(--app-shadow);
+}
+
+.overview-modal-header {
+  min-height: 58px;
+  padding-inline: var(--mantine-spacing-lg, 1rem);
+  border-bottom: 1px solid var(--app-border);
+  background: var(--app-surface);
+}
+
+.overview-modal-header--mobile {
+  min-height: 58px;
+  padding-inline: var(--mantine-spacing-md, 0.75rem);
+  border-bottom: 1px solid var(--app-border);
+  background: var(--app-surface);
+}
+
+.overview-scroll-viewport {
+  overflow-x: hidden;
+}

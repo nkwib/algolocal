@@ -93,9 +93,9 @@ export default function AIChatDialog({ problem, currentCode, codeLanguage }: AIC
           </Group>
         }
         size="lg"
-        styles={{
-          body: { padding: 0, height: '60vh', display: 'flex', flexDirection: 'column' },
-          content: { display: 'flex', flexDirection: 'column' },
+        classNames={{
+          body: 'chat-modal-body-60',
+          content: 'compose-modal-content',
         }}
       >
         <Paper p="xs" withBorder style={{ borderRadius: 0 }}>

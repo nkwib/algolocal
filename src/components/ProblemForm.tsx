@@ -295,11 +295,7 @@ const ProblemForm: React.FC<ProblemFormProps> = ({
               value={jsonInput}
               onChange={(e) => setJsonInput(e.target.value)}
               rows={10}
-              styles={{
-                input: {
-                  fontFamily: 'monospace',
-                }
-              }}
+              classNames={{ input: 'mono-input' }}
             />
 
             <Button
@@ -390,7 +386,7 @@ const ProblemForm: React.FC<ProblemFormProps> = ({
               <Stack gap="md">
                 {formData.examples.map((example, index) => (
                   <Paper key={index} p="md" withBorder>
-                    <Grid align="flex-end" gutter="md">
+                    <Grid align="flex-end" gap="md">
                       <Grid.Col span={{ base: 12, xs: formData.examples.length > 1 ? 5 : 6, sm: formData.examples.length > 1 ? 5 : 6 }}>
                         <Textarea
                           label={t('addProblem.exampleInput')}
@@ -473,7 +469,7 @@ const ProblemForm: React.FC<ProblemFormProps> = ({
                   value={formData.template.js || ''}
                   onChange={(e) => handleNestedChange('template', 'js', e.target.value)}
                   rows={5}
-                  styles={{ input: { fontFamily: 'monospace' } }}
+                  classNames={{ input: 'mono-input' }}
                   placeholder="function solution() {\n  // write your code here\n}\nmodule.exports = solution;"
                 />
                 <Textarea
@@ -481,7 +477,7 @@ const ProblemForm: React.FC<ProblemFormProps> = ({
                   value={formData.template.python || ''}
                   onChange={(e) => handleNestedChange('template', 'python', e.target.value)}
                   rows={5}
-                  styles={{ input: { fontFamily: 'monospace' } }}
+                  classNames={{ input: 'mono-input' }}
                   placeholder="def solution():\n    # write your code here\n    pass"
                 />
                 <Textarea
@@ -489,7 +485,7 @@ const ProblemForm: React.FC<ProblemFormProps> = ({
                   value={formData.template.java || ''}
                   onChange={(e) => handleNestedChange('template', 'java', e.target.value)}
                   rows={6}
-                  styles={{ input: { fontFamily: 'monospace' } }}
+                  classNames={{ input: 'mono-input' }}
                   placeholder="public class Solution {\n    public void solution() {\n        // write your code here\n    }\n}"
                 />
                 <Textarea
@@ -497,7 +493,7 @@ const ProblemForm: React.FC<ProblemFormProps> = ({
                   value={formData.template.cpp || ''}
                   onChange={(e) => handleNestedChange('template', 'cpp', e.target.value)}
                   rows={6}
-                  styles={{ input: { fontFamily: 'monospace' } }}
+                  classNames={{ input: 'mono-input' }}
                   placeholder="#include <iostream>\nusing namespace std;\n\nclass Solution {\npublic:\n    void solution() {\n        // write your code here\n    }\n};"
                 />
                 <Textarea
@@ -505,7 +501,7 @@ const ProblemForm: React.FC<ProblemFormProps> = ({
                   value={formData.template.c || ''}
                   onChange={(e) => handleNestedChange('template', 'c', e.target.value)}
                   rows={5}
-                  styles={{ input: { fontFamily: 'monospace' } }}
+                  classNames={{ input: 'mono-input' }}
                   placeholder="#include <stdio.h>\n\nvoid solution() {\n    // write your code here\n}"
                 />
               </Stack>
@@ -521,7 +517,7 @@ const ProblemForm: React.FC<ProblemFormProps> = ({
                   value={formData.solution?.js || ''}
                   onChange={(e) => handleNestedChange('solution', 'js', e.target.value)}
                   rows={6}
-                  styles={{ input: { fontFamily: 'monospace' } }}
+                  classNames={{ input: 'mono-input' }}
                   placeholder={t('addProblem.optionalSolutionPlaceholder')}
                 />
                 <Textarea
@@ -529,7 +525,7 @@ const ProblemForm: React.FC<ProblemFormProps> = ({
                   value={formData.solution?.python || ''}
                   onChange={(e) => handleNestedChange('solution', 'python', e.target.value)}
                   rows={6}
-                  styles={{ input: { fontFamily: 'monospace' } }}
+                  classNames={{ input: 'mono-input' }}
                   placeholder={t('addProblem.optionalSolutionPlaceholder')}
                 />
               </Stack>
@@ -541,7 +537,7 @@ const ProblemForm: React.FC<ProblemFormProps> = ({
               <Stack gap="md">
                 {formData.tests.map((test, index) => (
                   <Paper key={index} p="md" withBorder>
-                    <Grid align="flex-end" gutter="md">
+                    <Grid align="flex-end" gap="md">
                       <Grid.Col span={{ base: 12, xs: formData.tests.length > 1 ? 5 : 6, sm: formData.tests.length > 1 ? 5 : 6 }}>
                         <TextInput
                           label={t('addProblem.input')}

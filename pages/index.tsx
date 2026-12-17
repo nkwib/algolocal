@@ -459,7 +459,7 @@ export default function Home() {
               </Stack>
             </Center>
           ) : viewMode === 'grid' ? (
-            <Grid gutter="md" style={{ margin: 0 }}>
+            <Grid gap="md" style={{ margin: 0 }}>
               {filteredProblems.map((problem) => (
                 <Grid.Col key={problem.id} span={{ base: 12, sm: 6, xl: 4 }}>
                   <Card

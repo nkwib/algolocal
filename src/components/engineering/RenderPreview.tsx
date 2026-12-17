@@ -130,7 +130,7 @@ export default function RenderPreview({ files, project, stageIndex, entryPrefix 
         </Group>
         <Text size="xs" c="dimmed">360 × 260{duration !== null ? ` · ${duration.toFixed(1)} ms` : ''}</Text>
       </Group>
-      {error && <Alert color="red" title={zh ? '预览错误' : 'Preview error'} styles={{ message: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }}>{error}</Alert>}
+      {error && <Alert color="red" title={zh ? '预览错误' : 'Preview error'} classNames={{ message: 'alert-msg-pre' }}>{error}</Alert>}
       <Text size="xs" c="dimmed">{mode === 'draft'
         ? (zh ? '停止输入 500ms 后自动更新。编辑 src/scene 可调整颜色与转速；完成本关实现后画面会逐步出现。' : 'Updates 500ms after typing. Edit src/scene for colors and speed; implement this stage to build the image.')
         : (zh ? '正在运行参考实现，仅用于效果对照，不会修改草稿或通关进度。' : 'Running the reference for comparison. Drafts and progress are unchanged.')}</Text>

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Badge,
   Button,
@@ -21,7 +21,6 @@ import {
   getRecentAttemptEvents,
   lastNDaysKeys,
   loadPracticeAttemptEvents,
-  PRACTICE_STATS_UPDATED_EVENT,
 } from '../lib/practiceStats';
 import { SparkBarChart } from './SparkBarChart';
 import { ContributionHeatmap } from './ContributionHeatmap';
@@ -30,6 +29,7 @@ import { ReviewQueueCard } from './ReviewQueueCard';
 import { BadgeCard } from './BadgeCard';
 import { SessionPlanCard } from './SessionPlanCard';
 import { PatternStrengthCard } from './PatternStrengthCard';
+import { usePracticeStatsVersion } from '../hooks/usePracticeStatsVersion';
 
 type ProblemLite = {
   id: string;
@@ -42,23 +42,7 @@ export function PracticeDashboard({ problems }: { problems: ProblemLite[] }) {
   const { t } = useTranslation();
   const { locale } = useI18n();
   const [range, setRange] = useState<'7' | '30' | '90' | '365'>('7');
-  const [eventsVersion, setEventsVersion] = useState(0);
-
-  // keep it reactive across tabs + same-tab updates
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key && e.key.includes('practice-attempt-events-v1')) {
-        setEventsVersion((v) => v + 1);
-      }
-    };
-    const onUpdated = () => setEventsVersion((v) => v + 1);
-    window.addEventListener('storage', onStorage);
-    window.addEventListener(PRACTICE_STATS_UPDATED_EVENT, onUpdated as any);
-    return () => {
-      window.removeEventListener('storage', onStorage);
-      window.removeEventListener(PRACTICE_STATS_UPDATED_EVENT, onUpdated as any);
-    };
-  }, []);
+  const eventsVersion = usePracticeStatsVersion();
 
   const data = useMemo(() => {
     const events = loadPracticeAttemptEvents();
@@ -154,7 +138,6 @@ export function PracticeDashboard({ problems }: { problems: ProblemLite[] }) {
             size="xs"
             onClick={() => {
               clearPracticeAttemptEvents();
-              setEventsVersion((v) => v + 1);
             }}
           >
             {t('homepage.stats.clear')}

@@ -16,7 +16,8 @@ export function usePracticeStatsVersion(): number {
   useEffect(() => {
     const bump = () => setVersion((value) => value + 1);
     const onStorage = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEY) bump();
+      // key 为 null 表示另一个窗口调用了 localStorage.clear()
+      if (event.key === STORAGE_KEY || event.key === null) bump();
     };
     window.addEventListener(PRACTICE_STATS_UPDATED_EVENT, bump);
     window.addEventListener('storage', onStorage);

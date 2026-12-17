@@ -44,7 +44,7 @@ import {
   loadEditorPrefs,
   saveEditorPrefs,
 } from '../lib/editorPrefs';
-import { clearDraft, loadDraft, saveDraft } from '../lib/problemDrafts';
+import { clearDraft, initialCodeFor, persistDraft } from '../lib/problemDrafts';
 import { useAiConfig } from '../hooks/useAiConfig';
 import { readableErrorBody } from '../lib/errorBody';
 import { splitTextStreamError } from '../lib/textStreamProtocol';
@@ -85,6 +85,8 @@ interface CodeRunnerProps {
   disableAiSolution?: boolean;
   /** 用户实际使用了 AI 解法：drill 页面据此记录辅助曝光（粘性） */
   onAiAssistUsed?: () => void;
+  /** 冷复习：不加载也不写入草稿，初始代码回到模板 */
+  cold?: boolean;
 }
 
 export default function CodeRunner({
@@ -94,6 +96,7 @@ export default function CodeRunner({
   onCodeChange,
   disableAiSolution,
   onAiAssistUsed,
+  cold = false,
 }: CodeRunnerProps) {
   const { t } = useTranslation();
   const { locale } = useI18n();
@@ -151,14 +154,14 @@ export default function CodeRunner({
     preloadRuntime(selectedLanguage);
   }, [selectedLanguage, preloadRuntime]);
   
-  // 切题 / 切语言时：有草稿就接着写，没有才回到模板
+  // 切题 / 切语言时：有草稿就接着写，没有才回到模板；冷复习一律回到模板
   useEffect(() => {
     // 切换前先把上一份待写内容落盘，否则换语言会丢掉刚敲的东西
     flushDraft();
-    setCode(loadDraft(problem.id, selectedLanguage) ?? template);
-    // flushDraft 会随语言变化重建，这里只关心「题目/语言/模板」变了要重新载入
+    setCode(initialCodeFor(problem.id, selectedLanguage, template, cold));
+    // flushDraft 会随语言变化重建，这里只关心「题目/语言/模板/冷复习」变了要重新载入
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [problem.id, selectedLanguage, template]);
+  }, [problem.id, selectedLanguage, template, cold]);
 
   /** 立刻把草稿落盘（防抖之外的强制保存） */
   const flushDraft = useCallback(() => {
@@ -170,12 +173,11 @@ export default function CodeRunner({
     if (!pending) return;
     pendingRef.current = null;
 
-    if (pending.code === template) clearDraft(problem.id, pending.language);
-    else saveDraft(problem.id, pending.language, pending.code);
+    persistDraft(problem.id, pending.language, pending.code, template, cold);
 
     setIsSaving(false);
     setSavedAt(Date.now());
-  }, [problem.id, template]);
+  }, [problem.id, template, cold]);
 
   /**
    * 改代码的唯一入口：更新状态并安排一次延迟落盘。
@@ -481,11 +483,12 @@ export default function CodeRunner({
   /** 把代码还原成初始模板 */
   const resetToTemplate = useCallback(() => {
     setCode(template);
-    clearDraft(problem.id, selectedLanguage);
+    // 冷复习里「还原」只清编辑器，不动已经保存的那份草稿
+    if (!cold) clearDraft(problem.id, selectedLanguage);
     pendingRef.current = null;
     setSavedAt(Date.now());
     setIsSaving(false);
-  }, [problem.id, selectedLanguage, template]);
+  }, [problem.id, selectedLanguage, template, cold]);
 
   const isModified = code !== template && code !== '';
 

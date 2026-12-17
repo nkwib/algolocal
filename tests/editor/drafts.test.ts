@@ -4,7 +4,14 @@
  * 这块之前完全没有：刷新一下、切个语言、点错返回键，写了一半的解法就没了。
  * 会丢用户代码的逻辑值得钉住。
  */
-import { clearDraft, draftedProblemIds, loadDraft, saveDraft } from '../../src/lib/problemDrafts';
+import {
+  clearDraft,
+  draftedProblemIds,
+  initialCodeFor,
+  loadDraft,
+  persistDraft,
+  saveDraft,
+} from '../../src/lib/problemDrafts';
 
 // jest 的 testEnvironment 是 node，这里补一个够用的 localStorage
 class MemoryStorage {
@@ -131,6 +138,40 @@ describe('problem drafts', () => {
       'problem-drafts-v1',
       JSON.stringify({ 'two-sum::javascript': { code: '', updatedAt: 1 } })
     );
+    expect(loadDraft('two-sum', 'javascript')).toBeNull();
+  });
+
+  /**
+   * 冷复习：复习队列的「重做」不能打开上次的代码，否则测到的是认代码。
+   * 同时本轮不能把草稿覆盖掉：用户退出冷复习后还要回到自己写的那版。
+   */
+  it('cold start ignores the saved draft', () => {
+    saveDraft('two-sum', 'javascript', 'my old answer');
+    expect(initialCodeFor('two-sum', 'javascript', 'TEMPLATE', true)).toBe('TEMPLATE');
+    // 带草稿的版本还是接着上次写
+    expect(initialCodeFor('two-sum', 'javascript', 'TEMPLATE', false)).toBe('my old answer');
+  });
+
+  it('cold run does not write or clear the saved draft', () => {
+    saveDraft('two-sum', 'javascript', 'my old answer');
+    persistDraft('two-sum', 'javascript', 'cold attempt', 'TEMPLATE', true);
+    expect(loadDraft('two-sum', 'javascript')).toBe('my old answer');
+
+    // 冷复习里改回模板也不该把草稿删掉
+    persistDraft('two-sum', 'javascript', 'TEMPLATE', 'TEMPLATE', true);
+    expect(loadDraft('two-sum', 'javascript')).toBe('my old answer');
+  });
+
+  it('cold run leaves no draft when nothing was saved before', () => {
+    persistDraft('three-sum', 'javascript', 'cold attempt', 'TEMPLATE', true);
+    expect(loadDraft('three-sum', 'javascript')).toBeNull();
+  });
+
+  it('warm run still saves, and a template reset still clears', () => {
+    persistDraft('two-sum', 'javascript', 'warm attempt', 'TEMPLATE', false);
+    expect(loadDraft('two-sum', 'javascript')).toBe('warm attempt');
+
+    persistDraft('two-sum', 'javascript', 'TEMPLATE', 'TEMPLATE', false);
     expect(loadDraft('two-sum', 'javascript')).toBeNull();
   });
 

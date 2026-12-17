@@ -797,6 +797,11 @@
     "lastFailed": "last attempt failed",
     "empty": "No patterns due for review.",
     "nextInDays": "Next review in {{days}}d.",
-    "hint": "Re-solve the least recently touched problem of a due pattern."
+    "hint": "Re-solve the least recently touched problem of a due pattern; your saved draft stays hidden and untouched."
+  },
+  "coldResolve": {
+    "title": "Cold re-solve",
+    "body": "Your saved draft is hidden and will not be overwritten. Solve from the template, then run the tests.",
+    "backToWarm": "Open the warm version instead"
   }
 }

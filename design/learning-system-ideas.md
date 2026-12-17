@@ -27,9 +27,10 @@ agents that reported them.
 
 ### Now (small)
 
-- **Spaced re-solve queue v0** - due patterns from attempt events: tag due when
-  `now - lastAttempt > k * medianInterval` (start k=3), priority by failed tests and hint use.
-  Re-solves open in a blank editor with past submission hidden and hints locked. (S)
+- **Spaced re-solve queue v0** - shipped on this branch: due patterns computed from attempt
+  events (tag as unit, least-recently-touched problem as vehicle, 7d clean / 3d failed
+  intervals), stats card, and `?cold=1` re-solve mode that hides the saved draft and never
+  overwrites it. Next upgrade: the decayed-Beta model below replaces the fixed intervals.
 - **Interleaved session composer** - extend the existing recommender: never queue two
   same-tag problems in a row; 1 new + 1 stale + 1 variant per session; ship explicit
   confusable-pair playlists. (S)

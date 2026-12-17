@@ -3,7 +3,7 @@
  *
  * 只读、确定性、可注入时钟：输入是 practice-attempt-events-v1 的事件和题目元数据，
  * 输出是到期题型列表。这里不做掌握度建模（那是下一步，见
- * design/learning-system-ideas.md 的 decayed-Beta spec）——v0 只回答一个问题：
+ * design/learning-system-ideas.md 的 decayed-Beta spec）；v0 只回答一个问题：
  * 「这个 tag 已经多久没碰了，上一次碰的时候过没过？」。
  *
  * 规则：
@@ -25,6 +25,8 @@ export interface ReviewProblemLite {
 
 export interface ReviewQueueItem {
   tag: string;
+  /** 与载体题一起到期的其它 tag（同一道题重做一次就能一起刷新）。 */
+  tags: string[];
   /** 重做时打开的题：该 tag 下最久没碰过、且尝试过的题。 */
   problemId: string;
   dueAtMs: number;
@@ -150,6 +152,7 @@ export function buildReviewQueue(
 
     items.push({
       tag: aggregate.tag,
+      tags: [aggregate.tag],
       problemId: vehicleId,
       dueAtMs,
       overdueDays: Math.floor((nowMs - dueAtMs) / DAY_MS),
@@ -166,7 +169,23 @@ export function buildReviewQueue(
     return a.tag.localeCompare(b.tag);
   });
 
-  return items.slice(0, maxItems);
+  // 同一道载体题只出一行：一次重做会同时刷新它所有的到期 tag。
+  // 多道题共享一个 tag 时仍分属不同载体，照旧各出一行。
+  const merged: ReviewQueueItem[] = [];
+  const byProblem = new Map<string, ReviewQueueItem>();
+  for (const item of items) {
+    const existing = byProblem.get(item.problemId);
+    if (existing) {
+      for (const tag of item.tags) {
+        if (!existing.tags.includes(tag)) existing.tags.push(tag);
+      }
+      continue;
+    }
+    byProblem.set(item.problemId, item);
+    merged.push(item);
+  }
+
+  return merged.slice(0, maxItems);
 }
 
 /** 没有到期项时，最早一个复习什么时间到期；完全没有可复习的记录时返回 null。 */

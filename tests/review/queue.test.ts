@@ -78,10 +78,21 @@ describe('buildReviewQueue', () => {
     expect(arrayItem!.attempts).toBe(2);
   });
 
-  test('多 tag 的题在每个 tag 下都计一次', () => {
+  test('同一道题带着多个到期 tag 时只出一行', () => {
     const events = [attempt('p-array-2', NOW - 10 * DAY, true)];
     const queue = buildReviewQueue(events, problems, { nowMs: NOW });
-    expect(queue.map((item) => item.tag).sort()).toEqual(['array', 'two-pointers']);
+    expect(queue).toHaveLength(1);
+    expect(queue[0].problemId).toBe('p-array-2');
+    expect([...queue[0].tags].sort()).toEqual(['array', 'two-pointers']);
+  });
+
+  test('不同 tag 的载体不同则各出一行', () => {
+    const events = [
+      attempt('p-array-1', NOW - 10 * DAY, true),
+      attempt('p-dp-1', NOW - 10 * DAY, true),
+    ];
+    const queue = buildReviewQueue(events, problems, { nowMs: NOW });
+    expect(queue.map((item) => item.problemId).sort()).toEqual(['p-array-1', 'p-dp-1']);
   });
 
   test('以该 tag 内最近一次事件判断过没过', () => {

@@ -2,7 +2,7 @@
  * Stats 页上的「复习队列」卡片（v0）。
  *
  * 纯客户端：只读 practice-attempt-events-v1，用 lib/review/queue 的确定性规则
- * 算出到期题型。复习单位是 tag，打开的题是该 tag 下最久没碰过的那道 ——
+ * 算出到期题型。复习单位是 tag，打开的题是该 tag 下最久没碰过的那道：
  * 换一道同题型的题重做才有迁移价值，盯着同一道题重刷只是背答案。
  */
 import Link from 'next/link';
@@ -61,6 +61,13 @@ export function ReviewQueueCard({ problems }: { problems: ReviewProblemLite[] })
     return meta.title[locale as 'en' | 'zh'] || meta.title.zh || problemId;
   };
 
+  // 与列表页一致：有翻译就用翻译，没有就显示原始 tag
+  const tagLabel = (tag: string): string => {
+    const key = `tags.${tag}`;
+    const translated = t(key);
+    return translated !== key ? translated : tag;
+  };
+
   return (
     <Paper withBorder p="md" radius="md" mb="md" style={{ background: 'var(--app-surface-muted)' }}>
       <Group justify="space-between" align="center" mb="xs">
@@ -91,11 +98,13 @@ export function ReviewQueueCard({ problems }: { problems: ReviewProblemLite[] })
       ) : (
         <Stack gap="xs">
           {queue.map((item) => (
-            <Group key={item.tag} justify="space-between" align="center" wrap="nowrap" gap="xs">
+            <Group key={item.problemId} justify="space-between" align="center" wrap="nowrap" gap="xs">
               <Group gap={6} wrap="nowrap" style={{ minWidth: 0 }}>
-                <Badge variant="light" color={item.lastAttemptPassed ? 'blue' : 'red'} size="sm">
-                  {item.tag}
-                </Badge>
+                {item.tags.map((tag) => (
+                  <Badge key={tag} variant="light" color={item.lastAttemptPassed ? 'blue' : 'red'} size="sm">
+                    {tagLabel(tag)}
+                  </Badge>
+                ))}
                 <Text size="sm" truncate>
                   {titleOf(item.problemId)}
                 </Text>
@@ -110,7 +119,7 @@ export function ReviewQueueCard({ problems }: { problems: ReviewProblemLite[] })
               </Group>
               <Button
                 component={Link}
-                href={`/problems/${item.problemId}`}
+                href={`/problems/${item.problemId}?cold=1`}
                 size="xs"
                 variant="light"
                 color="indigo"

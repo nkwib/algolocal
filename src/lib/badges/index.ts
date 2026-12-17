@@ -3,7 +3,7 @@
  *
  * 原则（见 design/learning-system-ideas.md）：
  *   - 徽章是认证，不是货币：只认证发生过的事实，不给经验值、不按速度发奖；
- *   - 只认明确记录过的新事件：「无外援」要求 traceOpened / aiUsed 明确为 false，
+ *   - 只认明确记录过的新事件：「无外援」要求 traceOpened / aiUsed / solutionViewed 明确为 false，
  *     旧版本事件缺字段时按「未知」处理，不会白送；
  *   - 全部确定性：同一批事件 + 同一时刻，永远算出同一结果。
  */
@@ -65,20 +65,21 @@ export function computeBadges(
     if (problem && typeof problem.id === 'string' && tags.length > 0) tagsByProblem.set(problem.id, tags);
   }
 
-  // —— cold-clear：某题有史以来的第一次尝试就全过 ——
+  // —— cold-clear：某题有史以来的第一次尝试就全过，且这次没用 AI、没看题解 ——
   const seenProblems = new Set<string>();
   let coldClearAt: number | null = null;
   for (const event of ordered) {
     if (seenProblems.has(event.problemId)) continue;
     seenProblems.add(event.problemId);
-    if (event.allPassed && coldClearAt === null) coldClearAt = parseTs(event);
+    if (coldClearAt !== null || !event.allPassed) continue;
+    if (event.aiUsed !== true && event.solutionViewed !== true) coldClearAt = parseTs(event);
   }
 
-  // —— no-lifeline：一次通过，且这次运行前没开过轨迹、没用过 AI ——
+  // —— no-lifeline：一次通过，且这次运行前没开过轨迹、没用过 AI、没看过题解 ——
   let noLifelineAt: number | null = null;
   for (const event of ordered) {
     if (!event.allPassed) continue;
-    if (event.traceOpened === false && event.aiUsed === false) {
+    if (event.traceOpened === false && event.aiUsed === false && event.solutionViewed === false) {
       noLifelineAt = parseTs(event);
       break;
     }
@@ -98,6 +99,8 @@ export function computeBadges(
     if (fails.length >= COMEBACK_MIN_FAILS && ts - fails[fails.length - 1] >= COMEBACK_GAP_MS) {
       comebackAt = comebackAt === null ? ts : comebackAt;
     }
+    // 通过即清零：之后的失败要重新攒，旧失败不能被一次很久以后的复做白白兑现
+    failsByProblem.delete(event.problemId);
   }
 
   // —— breadth：通过过的题覆盖 >= 5 个不同 tag ——
@@ -120,21 +123,22 @@ export function computeBadges(
     if (deepCoreAt === null && solvedCore.size >= DEEP_CORE_TARGET) deepCoreAt = parseTs(event);
   }
 
-  // —— interleaved-day：同一天里通过过 >= 2 个不同 tag ——
-  const tagsByDay = new Map<string, Set<string>>();
+  // —— interleaved-day：同一天里通过 >= 2 道题，且它们的 tag 组合不完全相同 ——
+  // 按 tag 组合计数：一道多 tag 的题单独不算交错，tag 完全相同的两道题也不算
+  const tagSetsByDay = new Map<string, Set<string>>();
   let interleavedAt: number | null = null;
   for (const event of ordered) {
     if (!event.allPassed) continue;
     const tags = tagsByProblem.get(event.problemId) ?? [];
     if (tags.length === 0) continue;
     const day = dateKeyLocal(event.ts);
-    let dayTags = tagsByDay.get(day);
-    if (!dayTags) {
-      dayTags = new Set();
-      tagsByDay.set(day, dayTags);
+    let daySets = tagSetsByDay.get(day);
+    if (!daySets) {
+      daySets = new Set();
+      tagSetsByDay.set(day, daySets);
     }
-    for (const tag of tags) dayTags.add(tag);
-    if (interleavedAt === null && dayTags.size >= INTERLEAVE_TARGET) interleavedAt = parseTs(event);
+    daySets.add(Array.from(new Set(tags)).sort().join('\u0000'));
+    if (interleavedAt === null && daySets.size >= INTERLEAVE_TARGET) interleavedAt = parseTs(event);
   }
 
   const badge = (
@@ -153,8 +157,16 @@ export function computeBadges(
   return [
     badge('cold-clear', coldClearAt !== null ? 1 : 0, 1, coldClearAt),
     badge('no-lifeline', noLifelineAt !== null ? 1 : 0, 1, noLifelineAt),
-    // comeback 的进度按「某题失败次数」的最大值展示，达成条件是间隔 >= 48h
-    badge('comeback', comebackProgress(failsByProblem), COMEBACK_MIN_FAILS, comebackAt),
+    // comeback 的进度按「某题未兑现的失败次数」最大值展示；没拿到之前最多到 target-1，
+    // 因为还差一次 48h 后的通过，锁着的徽章不能显示满格
+    badge(
+      'comeback',
+      comebackAt !== null
+        ? COMEBACK_MIN_FAILS
+        : Math.min(comebackProgress(failsByProblem), COMEBACK_MIN_FAILS - 1),
+      COMEBACK_MIN_FAILS,
+      comebackAt
+    ),
     badge('breadth', solvedTags.size, BREADTH_TARGET, breadthAt),
     badge('deep-core', solvedCore.size, DEEP_CORE_TARGET, deepCoreAt),
     badge('interleaved-day', interleavedAt !== null ? 1 : 0, 1, interleavedAt),

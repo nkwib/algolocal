@@ -62,8 +62,16 @@ describe('computeBadges', () => {
     expect(gritty['cold-clear'].earned).toBe(false);
   });
 
+  test('cold-clear：第一次就过但用了 AI 或看了题解不算', () => {
+    expect(byId([ev('a1', 0, true, { aiUsed: true })])['cold-clear'].earned).toBe(false);
+    expect(byId([ev('a1', 0, true, { solutionViewed: true })])['cold-clear'].earned).toBe(false);
+    // 另一道题干净的第一次通过仍然可以拿到
+    const later = byId([ev('a1', 0, true, { solutionViewed: true }), ev('h1', 1000, true, { aiUsed: false })]);
+    expect(later['cold-clear'].earned).toBe(true);
+  });
+
   test('no-lifeline：只认明确记录「没用过轨迹和 AI」的新事件', () => {
-    const clean = byId([ev('a1', 0, true, { traceOpened: false, aiUsed: false })]);
+    const clean = byId([ev('a1', 0, true, { traceOpened: false, aiUsed: false, solutionViewed: false })]);
     expect(clean['no-lifeline'].earned).toBe(true);
 
     const traced = byId([ev('a1', 0, true, { traceOpened: true, aiUsed: false })]);
@@ -71,6 +79,13 @@ describe('computeBadges', () => {
 
     const ai = byId([ev('a1', 0, true, { traceOpened: false, aiUsed: true })]);
     expect(ai['no-lifeline'].earned).toBe(false);
+
+    const peeked = byId([ev('a1', 0, true, { traceOpened: false, aiUsed: false, solutionViewed: true })]);
+    expect(peeked['no-lifeline'].earned).toBe(false);
+
+    // 没记录是否看过题解：按未知处理
+    const unknownSolution = byId([ev('a1', 0, true, { traceOpened: false, aiUsed: false })]);
+    expect(unknownSolution['no-lifeline'].earned).toBe(false);
 
     // 旧事件没有这些字段：按未知处理，不白送
     const legacy = byId([ev('a1', 0, true)]);
@@ -93,7 +108,8 @@ describe('computeBadges', () => {
       ev('a1', 2000 + 47 * 60 * 60 * 1000, true),
     ]);
     expect(tooSoon.comeback.earned).toBe(false);
-    expect(tooSoon.comeback.progress).toBe(3);
+    // 通过后失败清零
+    expect(tooSoon.comeback.progress).toBe(0);
 
     const tooFewFails = byId([
       ev('a1', 0, false),
@@ -101,7 +117,22 @@ describe('computeBadges', () => {
       ev('a1', 1000 + 48 * 60 * 60 * 1000, true),
     ]);
     expect(tooFewFails.comeback.earned).toBe(false);
-    expect(tooFewFails.comeback.progress).toBe(2);
+    expect(tooFewFails.comeback.progress).toBe(0);
+  });
+
+  test('comeback：锁着时进度不满格，通过会清掉旧失败', () => {
+    const pending = byId([ev('a1', 0, false), ev('a1', 1000, false), ev('a1', 2000, false)]);
+    expect(pending.comeback).toMatchObject({ earned: false, progress: 2, target: 3 });
+
+    // 失败三次、马上通过、几天后再通过：旧失败已经被第一次通过兑现，不算 comeback
+    const repass = byId([
+      ev('a1', 0, false),
+      ev('a1', 1000, false),
+      ev('a1', 2000, false),
+      ev('a1', 3000, true),
+      ev('a1', 3000 + 4 * DAY, true),
+    ]);
+    expect(repass.comeback.earned).toBe(false);
   });
 
   test('breadth：通过过的题覆盖 5 个不同 tag 才拿到', () => {
@@ -140,13 +171,24 @@ describe('computeBadges', () => {
     expect(diffDays['interleaved-day'].earned).toBe(false);
   });
 
+  test('interleaved-day：一道多 tag 的题单独不算', () => {
+    const single = byId([ev('a2', 0, true)]);
+    expect(single['interleaved-day'].earned).toBe(false);
+
+    const twiceSame = byId([ev('a2', 0, true), ev('a2', 1000, true)]);
+    expect(twiceSame['interleaved-day'].earned).toBe(false);
+
+    const withOther = byId([ev('a2', 0, true), ev('a1', 1000, true)]);
+    expect(withOther['interleaved-day'].earned).toBe(true);
+  });
+
   test('事件顺序不影响结果', () => {
     const events = [
       ev('a1', 0, false),
       ev('a1', 1000, false),
       ev('d1', 2000, true),
       ev('a1', 3000, false),
-      ev('a1', 3000 + 48 * 60 * 60 * 1000, true, { traceOpened: false, aiUsed: false }),
+      ev('a1', 3000 + 48 * 60 * 60 * 1000, true, { traceOpened: false, aiUsed: false, solutionViewed: false }),
       ev('g1', 4000, true),
     ];
     const forward = computeBadges(events, problems);
@@ -160,7 +202,7 @@ describe('computeBadges', () => {
       ts: 'not-a-date',
     };
     const unknown = ev('missing', 1000, true);
-    const badges = byId([broken, unknown, ev('a1', 2000, true, { traceOpened: false, aiUsed: false })]);
+    const badges = byId([broken, unknown, ev('a1', 2000, true, { traceOpened: false, aiUsed: false, solutionViewed: false })]);
     expect(badges['cold-clear'].earned).toBe(true);
     expect(badges['no-lifeline'].earned).toBe(true);
     // 未知题目的 tag 不参与广度统计

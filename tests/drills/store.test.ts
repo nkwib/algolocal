@@ -169,7 +169,7 @@ describe('budget-judged steps (PR2)', () => {
       DRILL_ID,
       STEP_IDS,
       'practice',
-      { measured: 10, limit: 100, ok: true, codeHash: 'hash-2' },
+      { measured: 10, limit: 100, ok: true, correct: true, codeHash: 'hash-2' },
       ['practice']
     );
     progress = loadDrillProgress(DRILL_ID, STEP_IDS);
@@ -188,7 +188,7 @@ describe('budget-judged steps (PR2)', () => {
       DRILL_ID,
       STEP_IDS,
       'practice',
-      { measured: 999, limit: 100, ok: false, codeHash: 'hash-2' },
+      { measured: 999, limit: 100, ok: false, correct: true, codeHash: 'hash-2' },
       ['practice']
     );
     const progress = loadDrillProgress(DRILL_ID, STEP_IDS);
@@ -201,7 +201,7 @@ describe('budget-judged steps (PR2)', () => {
       DRILL_ID,
       STEP_IDS,
       'practice',
-      { measured: 10, limit: 100, ok: true, codeHash: 'hash-2' },
+      { measured: 10, limit: 100, ok: true, correct: true, codeHash: 'hash-2' },
       ['practice']
     );
     const progress = loadDrillProgress(DRILL_ID, STEP_IDS);
@@ -239,5 +239,119 @@ describe('budget-judged steps (PR2)', () => {
     expect(progress.steps.diagnose.ordinaryPassedAt).toBe('2026-12-17T09:10:00.000Z');
     expect(progress.steps.diagnose.completedMode).toBe('unassisted');
     expect(progress.steps.diagnose.budget.last).toBeNull();
+  });
+
+  it('persists whether the over-budget answer was correct', () => {
+    recordBudgetResult(
+      DRILL_ID,
+      STEP_IDS,
+      'practice',
+      { measured: 999, limit: 100, ok: false, correct: true, codeHash: 'hash-2' },
+      ['practice']
+    );
+    expect(loadDrillProgress(DRILL_ID, STEP_IDS).steps.practice.budget.last?.correct).toBe(true);
+
+    recordBudgetResult(
+      DRILL_ID,
+      STEP_IDS,
+      'practice',
+      { measured: 10, limit: 100, ok: false, correct: false, codeHash: 'hash-3' },
+      ['practice']
+    );
+    expect(loadDrillProgress(DRILL_ID, STEP_IDS).steps.practice.budget.last?.correct).toBe(false);
+  });
+
+  it('infers correct for stored budget results that predate the field', () => {
+    const last = (measured: number, ok: boolean) => ({
+      ts: '2026-12-17T09:00:00.000Z',
+      measured,
+      limit: 100,
+      ok,
+      codeHash: 'h',
+    });
+    const step = (budgetLast: object) => ({
+      attempts: [],
+      aidRevealed: false,
+      hintsRevealed: 0,
+      stepPassedAt: null,
+      completedMode: null,
+      budget: { last: budgetLast, passedAt: null },
+    });
+    const raw = {
+      [DRILL_ID]: {
+        drillId: DRILL_ID,
+        currentStepId: 'diagnose',
+        steps: { diagnose: step(last(50, true)), practice: step(last(999, false)), transfer: step(last(50, false)) },
+      },
+    };
+    (globalThis as any).window.localStorage.setItem(DRILL_STORAGE_KEY, JSON.stringify(raw));
+
+    const steps = loadDrillProgress(DRILL_ID, STEP_IDS).steps;
+    expect(steps.diagnose.budget.last?.correct).toBe(true);
+    expect(steps.practice.budget.last?.correct).toBe(true);
+    expect(steps.transfer.budget.last?.correct).toBe(false);
+  });
+
+  it('marks the step assisted when aid is revealed between the test pass and the budget pass', () => {
+    recordAttempt(
+      DRILL_ID,
+      STEP_IDS,
+      'practice',
+      attemptArgs({ allPassed: true, passedCases: 4, outcomes: { ...ALL_PASS } }),
+      ['practice']
+    );
+    recordBudgetResult(
+      DRILL_ID,
+      STEP_IDS,
+      'practice',
+      { measured: 999, limit: 100, ok: false, correct: true, codeHash: 'hash-2' },
+      ['practice']
+    );
+    recordHint(DRILL_ID, STEP_IDS, 'practice');
+    recordBudgetResult(
+      DRILL_ID,
+      STEP_IDS,
+      'practice',
+      { measured: 10, limit: 100, ok: true, correct: true, codeHash: 'hash-3' },
+      ['practice']
+    );
+    const step = loadDrillProgress(DRILL_ID, STEP_IDS).steps.practice;
+    expect(step.stepPassedAt).toBeTruthy();
+    expect(step.completedMode).toBe('assisted');
+  });
+
+  it('keeps an unassisted completion when no aid was revealed before the budget pass', () => {
+    recordAttempt(
+      DRILL_ID,
+      STEP_IDS,
+      'practice',
+      attemptArgs({ allPassed: true, passedCases: 4, outcomes: { ...ALL_PASS } }),
+      ['practice']
+    );
+    recordBudgetResult(
+      DRILL_ID,
+      STEP_IDS,
+      'practice',
+      { measured: 10, limit: 100, ok: true, correct: true, codeHash: 'hash-3' },
+      ['practice']
+    );
+    recordHint(DRILL_ID, STEP_IDS, 'practice');
+    expect(loadDrillProgress(DRILL_ID, STEP_IDS).steps.practice.completedMode).toBe('unassisted');
+  });
+});
+
+describe('updatedAt', () => {
+  it('loads the stored updatedAt instead of the current time', () => {
+    const raw = {
+      [DRILL_ID]: { drillId: DRILL_ID, currentStepId: 'diagnose', updatedAt: '2026-12-17T09:30:00.000Z', steps: {} },
+    };
+    (globalThis as any).window.localStorage.setItem(DRILL_STORAGE_KEY, JSON.stringify(raw));
+    expect(loadDrillProgress(DRILL_ID, STEP_IDS).updatedAt).toBe('2026-12-17T09:30:00.000Z');
+  });
+
+  it('falls back to now when the stored updatedAt is not a timestamp', () => {
+    const raw = { [DRILL_ID]: { drillId: DRILL_ID, currentStepId: 'diagnose', updatedAt: 'garbage', steps: {} } };
+    (globalThis as any).window.localStorage.setItem(DRILL_STORAGE_KEY, JSON.stringify(raw));
+    expect(Number.isFinite(Date.parse(loadDrillProgress(DRILL_ID, STEP_IDS).updatedAt))).toBe(true);
   });
 });

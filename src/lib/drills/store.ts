@@ -80,18 +80,26 @@ function saveDrillStore(store: DrillProgressStore): void {
   }
 }
 
+function sanitizeBudgetResult(raw: any): DrillBudgetResult | null {
+  if (!raw || typeof raw !== 'object' || typeof raw.ts !== 'string') return null;
+  const measured = typeof raw.measured === 'number' ? raw.measured : 0;
+  const limit = typeof raw.limit === 'number' ? raw.limit : 0;
+  const ok = Boolean(raw.ok);
+  return {
+    ts: raw.ts,
+    measured,
+    limit,
+    ok,
+    // 早期记录没有 correct：ok 必然正确；没 ok 但计数在预算内，只能是答案错了；
+    // 超预算的旧记录无从得知，按「正确但超预算」展示
+    correct: typeof raw.correct === 'boolean' ? raw.correct : ok || measured > limit,
+    codeHash: typeof raw.codeHash === 'string' ? raw.codeHash : '',
+  };
+}
+
 function sanitizeBudget(raw: any): { last: DrillBudgetResult | null; passedAt: string | null } {
   return {
-    last:
-      raw?.last && typeof raw.last === 'object' && typeof raw.last.ts === 'string'
-        ? {
-            ts: raw.last.ts,
-            measured: typeof raw.last.measured === 'number' ? raw.last.measured : 0,
-            limit: typeof raw.last.limit === 'number' ? raw.last.limit : 0,
-            ok: Boolean(raw.last.ok),
-            codeHash: typeof raw.last.codeHash === 'string' ? raw.last.codeHash : '',
-          }
-        : null,
+    last: sanitizeBudgetResult(raw?.last),
     passedAt: typeof raw?.passedAt === 'string' ? raw.passedAt : null,
   };
 }
@@ -146,6 +154,10 @@ export function loadDrillProgress(drillId: string, stepIds: string[]): DrillProg
     ...emptyDrillProgress(drillId, stepIds),
     currentStepId: stepIds.includes(entry.currentStepId) ? entry.currentStepId : stepIds[0],
     startedAt: typeof entry.startedAt === 'string' ? entry.startedAt : null,
+    updatedAt:
+      typeof entry.updatedAt === 'string' && Number.isFinite(Date.parse(entry.updatedAt))
+        ? entry.updatedAt
+        : new Date().toISOString(),
     steps,
     skippedAt: typeof entry.skippedAt === 'string' ? entry.skippedAt : null,
     completedAt: typeof entry.completedAt === 'string' ? entry.completedAt : null,
@@ -270,6 +282,8 @@ export function recordBudgetResult(
   if (record.ok && !step.budget.passedAt) {
     step.budget.passedAt = record.ts;
     if (!progress.startedAt) progress.startedAt = record.ts;
+    // 普通测试先过、之后才用辅助再过预算：这一步实际是在辅助下完成的
+    if (!step.stepPassedAt && step.aidRevealed) step.completedMode = 'assisted';
   }
 
   maybeComplete(progress, budgetSteps);

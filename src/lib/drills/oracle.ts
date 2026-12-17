@@ -13,9 +13,8 @@
  * 会于至少一个 shortest 用例失败、同时通过所有 reachable 用例，
  * 否则这道题没有区分度，直接拒绝。
  */
-import * as fs from 'fs';
-import * as path from 'path';
 import { deepEqual, executeJavaScript, parseTestInput } from '../../hooks/useWasmExecutor';
+import { LIBRARY_FILES, readLibrary, writeLibrary, type LibraryFiles } from '../server/problemLibrary';
 import { oracleDistance } from './judge';
 
 export interface VariationDraft {
@@ -307,16 +306,6 @@ export async function validateDrillVariation(draft: VariationDraft): Promise<Var
   };
 }
 
-function readProblems(rootDir: string, file: string): FullProblem[] {
-  const full = path.join(rootDir, file);
-  return JSON.parse(fs.readFileSync(full, 'utf8'));
-}
-
-function writeProblems(rootDir: string, file: string, problems: FullProblem[]): void {
-  const full = path.join(rootDir, file);
-  fs.writeFileSync(full, JSON.stringify(problems, null, 2) + '\n', 'utf8');
-}
-
 /**
  * 把通过验证的题目追加到两份题库副本里。id 冲突时追加数字后缀。
  * 写入发生在所有检查通过之后；调用方必须保证这一点。
@@ -324,26 +313,19 @@ function writeProblems(rootDir: string, file: string, problems: FullProblem[]): 
 export function saveVariation(
   problem: FullProblem,
   rootDir: string,
-  files: { pub: string; src: string } = {
-    pub: path.join('public', 'problems.json'),
-    src: path.join('problems', 'problems.json'),
-  }
+  files: LibraryFiles = LIBRARY_FILES
 ): FullProblem {
-  const pub = readProblems(rootDir, files.pub);
-  const srcPath = path.join(rootDir, files.src);
+  const problems = readLibrary<FullProblem>(rootDir, files);
 
   let finalId = problem.id;
   let counter = 1;
-  while (pub.some((p) => p.id === finalId)) {
+  while (problems.some((p) => p.id === finalId)) {
     counter += 1;
     finalId = `${problem.id}-${counter}`;
   }
   const finalProblem: FullProblem = { ...problem, id: finalId };
-  pub.push(finalProblem);
-  writeProblems(rootDir, files.pub, pub);
-  if (fs.existsSync(path.dirname(srcPath))) {
-    writeProblems(rootDir, files.src, pub);
-  }
+  problems.push(finalProblem);
+  writeLibrary(rootDir, problems, files);
   return finalProblem;
 }
 

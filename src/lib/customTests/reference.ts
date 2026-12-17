@@ -7,13 +7,8 @@
  */
 import { createConsoleCollector } from '../consoleCapture';
 import { hashCode } from '../drills/hash';
-import {
-  deepEqual,
-  executeJavaScript,
-  parseTestInput,
-  parseTestInputStrict,
-  type CustomCaseRun,
-} from '../../hooks/useWasmExecutor';
+import { deepEqual, executeJavaScript, parseTestInput, parseTestInputStrict } from '../execution/core';
+import type { CustomCaseRun } from '../../hooks/useWasmExecutor';
 import type { CustomCaseResult, Expected, ReferenceStatus } from './types';
 
 export interface ReferenceProblem {
@@ -31,14 +26,27 @@ function referenceSource(problem: ReferenceProblem): string | null {
   return js && js.trim() ? js : null;
 }
 
-async function runReference(
-  problem: ReferenceProblem,
+/**
+ * 跑一次参考解法。可替换：浏览器里走可被 terminate 的 Worker，
+ * 服务端走带超时的 worker_threads，node 测试直接在进程内跑。
+ * 一个病态输入（比如很大的 n）不该把页面或服务端卡死。
+ */
+export type ReferenceExecutor = (
   source: string,
-  args: any[]
-): Promise<{ result: any; error: string | null }> {
+  input: string,
+  options: { strict: boolean; isLinkedList: boolean }
+) => Promise<{ result: any; error: string | null }>;
+
+export const runReferenceInProcess: ReferenceExecutor = async (source, input, { strict, isLinkedList }) => {
+  let args: any[];
+  try {
+    args = strict ? parseTestInputStrict(input) : parseTestInput(input);
+  } catch (error: any) {
+    return { result: null, error: `Invalid input: ${error?.message || String(error)}` };
+  }
   // 参考解法里的 console 输出不该漏到宿主控制台
   const collector = createConsoleCollector('system');
-  const outcome = await executeJavaScript(source, args, Boolean(problem.tags?.includes('linked-list')), collector);
+  const outcome = await executeJavaScript(source, args, isLinkedList, collector);
   if (outcome.error) return { result: null, error: outcome.error };
 
   let result = outcome.result;
@@ -50,9 +58,23 @@ async function runReference(
     }
   }
   return { result, error: null };
+};
+
+function runReference(
+  execute: ReferenceExecutor,
+  problem: ReferenceProblem,
+  source: string,
+  input: string,
+  strict: boolean
+): Promise<{ result: any; error: string | null }> {
+  return execute(source, input, { strict, isLinkedList: Boolean(problem.tags?.includes('linked-list')) });
 }
 
-async function computeStatus(problem: ReferenceProblem, source: string): Promise<ReferenceStatus> {
+async function computeStatus(
+  problem: ReferenceProblem,
+  source: string,
+  execute: ReferenceExecutor
+): Promise<ReferenceStatus> {
   const tests = problem.tests ?? [];
   // 没有用例就没有任何证据证明参考解法是对的
   if (tests.length === 0) return 'untrusted';
@@ -64,13 +86,16 @@ async function computeStatus(problem: ReferenceProblem, source: string): Promise
     } catch {
       return 'untrusted';
     }
-    const { result, error } = await runReference(problem, source, parseTestInput(test.input));
+    const { result, error } = await runReference(execute, problem, source, test.input, false);
     if (error || !deepEqual(result, expected)) return 'untrusted';
   }
   return 'trusted';
 }
 
-export async function referenceStatus(problem: ReferenceProblem): Promise<ReferenceStatus> {
+export async function referenceStatus(
+  problem: ReferenceProblem,
+  execute: ReferenceExecutor = runReferenceInProcess
+): Promise<ReferenceStatus> {
   const source = referenceSource(problem);
   if (!source) return 'missing';
 
@@ -78,24 +103,22 @@ export async function referenceStatus(problem: ReferenceProblem): Promise<Refere
   const cached = statusCache.get(problem.id);
   if (cached && cached.key === key) return cached.status;
 
-  const status = computeStatus(problem, source);
+  const status = computeStatus(problem, source, execute);
   statusCache.set(problem.id, { key, status });
   return status;
 }
 
-export async function expectedFor(problem: ReferenceProblem, input: string): Promise<Expected> {
-  const status = await referenceStatus(problem);
+export async function expectedFor(
+  problem: ReferenceProblem,
+  input: string,
+  execute: ReferenceExecutor = runReferenceInProcess
+): Promise<Expected> {
+  const status = await referenceStatus(problem, execute);
   if (status === 'missing') return { kind: 'unavailable', reason: 'no-reference' };
   if (status === 'untrusted') return { kind: 'unavailable', reason: 'reference-untrusted' };
 
-  let args: any[];
-  try {
-    args = parseTestInputStrict(input);
-  } catch {
-    return { kind: 'unavailable', reason: 'reference-error' };
-  }
-
-  const { result, error } = await runReference(problem, referenceSource(problem)!, args);
+  // 严格解析失败、运行出错、超时都算 reference-error
+  const { result, error } = await runReference(execute, problem, referenceSource(problem)!, input, true);
   if (error) return { kind: 'unavailable', reason: 'reference-error' };
 
   // 按正式用例的存法（JSON 字符串）走一遍：这里显示的期望值，
@@ -107,11 +130,12 @@ export async function expectedFor(problem: ReferenceProblem, input: string): Pro
 
 export async function computeCaseResults(
   problem: ReferenceProblem,
-  runs: CustomCaseRun[]
+  runs: CustomCaseRun[],
+  execute: ReferenceExecutor = runReferenceInProcess
 ): Promise<CustomCaseResult[]> {
   const results: CustomCaseResult[] = [];
   for (const run of runs) {
-    const expected = await expectedFor(problem, run.input);
+    const expected = await expectedFor(problem, run.input, execute);
     let passed: boolean | null = null;
     if (expected.kind === 'value') {
       passed = run.error ? false : deepEqual(run.actual, expected.value);
@@ -125,6 +149,7 @@ export async function computeCaseResults(
       passed,
       logs: run.logs,
       executionTime: run.executionTime,
+      ...(run.timedOut ? { timedOut: true } : {}),
     });
   }
   return results;

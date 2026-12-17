@@ -15,6 +15,8 @@ export type CustomCaseResult = {
   passed: boolean | null;
   logs: ConsoleLogEntry[];
   executionTime: number;
+  /** 超时被看门狗掐掉 */
+  timedOut?: boolean;
 };
 
 export type ReferenceStatus = 'trusted' | 'untrusted' | 'missing';

@@ -31,6 +31,7 @@ import type { CustomCaseInput, CustomCaseRun } from '../hooks/useWasmExecutor';
 import { requestStructuredStream, StreamRequestError } from '../lib/streamRequest';
 import { formatOutput } from '../lib/formatOutput';
 import { computeCaseResults, referenceStatus } from '../lib/customTests/reference';
+import { runReferenceInWorker } from '../lib/execution/problemRunner';
 import { loadCustomCases, MAX_CUSTOM_CASES, saveCustomCases } from '../lib/customTests/store';
 import { validateCaseInput } from '../lib/customTests/validate';
 import {
@@ -184,7 +185,7 @@ export function useTestcases({
     }
     let cancelled = false;
     setReference(null);
-    referenceStatus(problem).then((status) => {
+    referenceStatus(problem, runReferenceInWorker).then((status) => {
       if (!cancelled) setReference(status);
     });
     return () => {
@@ -225,7 +226,7 @@ export function useTestcases({
       updatePrefs({ collapsed: false });
       try {
         const runs = await executeRef.current(runnable);
-        const computed = await computeCaseResults(current, runs);
+        const computed = await computeCaseResults(current, runs, runReferenceInWorker);
         if (token !== runTokenRef.current) return;
         setResults(Object.fromEntries(computed.map((r) => [r.id, r])));
       } catch (error: any) {

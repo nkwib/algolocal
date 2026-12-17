@@ -125,6 +125,34 @@ describe('POST /api/add-problem-test', () => {
     expect(lib.snapshot()).toEqual(snap);
   });
 
+  it('times out a reference that hangs on the input with 422 instead of blocking the server', async () => {
+    // 参考解法能过现有用例（可信），只在这个输入上死循环
+    const hanging = `function twoSum(nums, target) {
+  if (target === 424242) { while (true) {} }
+  const map = new Map();
+  for (let i = 0; i < nums.length; i++) {
+    const complement = target - nums[i];
+    if (map.has(complement)) return [map.get(complement), i];
+    map.set(nums[i], i);
+  }
+}
+module.exports = twoSum;`;
+    for (const file of lib.files) {
+      const problems = JSON.parse(fs.readFileSync(file, 'utf8'));
+      problems.find((p: any) => p.id === 'two-sum').solution.js = hanging;
+      fs.writeFileSync(file, `${JSON.stringify(problems, null, 2)}\n`);
+    }
+    const snap = lib.snapshot();
+
+    const started = Date.now();
+    const res = await call({ problemId: 'two-sum', input: '[1,2], 424242' });
+
+    expect(res.statusCode).toBe(422);
+    expect(res.jsonBody.reason).toBe('reference-error');
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(lib.snapshot()).toEqual(snap);
+  });
+
   it('maps a failed write to 500 and keeps the files intact', async () => {
     const snap = lib.snapshot();
     const spy = jest.spyOn(fs, 'renameSync').mockImplementation(() => {

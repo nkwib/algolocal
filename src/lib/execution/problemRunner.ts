@@ -8,6 +8,7 @@
  * - 超时就 terminate，下一个 job 用新 Worker（运行时也要重新加载）；
  * - 没有 Worker（SSR、jest）或 Worker 起不来时，回退到主线程直接跑。
  */
+import type { ReferenceExecutor } from '../customTests/reference';
 import type { ExecutionTrace } from '../trace/types';
 import { mainThreadLoaders } from './mainThreadRuntimes';
 import {
@@ -268,3 +269,18 @@ export function getProblemRunner(): ProblemRunner {
   return shared;
 }
 
+/** 浏览器里的参考解法：和用户代码一样进 Worker，病态输入卡住了也只是这一条超时 */
+export const runReferenceInWorker: ReferenceExecutor = async (source, input, { strict, isLinkedList }) => {
+  const outcome = await getProblemRunner().run({
+    kind: 'run',
+    language: 'javascript',
+    code: source,
+    input,
+    strictInput: strict,
+    isLinkedList,
+    functionName: 'solution',
+  });
+  if (outcome.status === 'done') return { result: outcome.result.result, error: outcome.result.error };
+  if (outcome.status === 'timeout') return { result: null, error: timeLimitMessage(outcome.limitMs) };
+  return { result: null, error: outcome.error };
+};

@@ -7,8 +7,10 @@
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { expectedFor, referenceStatus } from '../../src/lib/customTests/reference';
+import type { Expected } from '../../src/lib/customTests/types';
 import { normalizeCaseInput, validateCaseInput } from '../../src/lib/customTests/validate';
 import { readLibrary, writeLibrary } from '../../src/lib/server/problemLibrary';
+import { createReferenceSandbox } from '../../src/lib/server/referenceSandbox';
 
 type TestCase = { input: string; output: string; label?: string };
 
@@ -84,13 +86,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse<
     return fail('invalid-input', `invalid input (${validation.reason})${detail}`);
   }
 
-  const status = await referenceStatus(problem);
-  if (status === 'missing') return fail('reference-missing', 'this problem has no reference solution');
-  if (status === 'untrusted') {
-    return fail('reference-untrusted', 'the reference solution does not pass the existing tests');
+  // 参考解法在带超时的线程里跑：病态输入不能卡死服务端（桌面版里就是 Electron 主进程）
+  const sandbox = createReferenceSandbox();
+  let expected: Expected;
+  try {
+    const status = await referenceStatus(problem, sandbox.execute);
+    if (status === 'missing') return fail('reference-missing', 'this problem has no reference solution');
+    if (status === 'untrusted') {
+      return fail('reference-untrusted', 'the reference solution does not pass the existing tests');
+    }
+    expected = await expectedFor(problem, input, sandbox.execute);
+  } finally {
+    sandbox.dispose();
   }
-
-  const expected = await expectedFor(problem, input);
   if (expected.kind !== 'value') return fail('reference-error', 'the reference solution failed on this input');
 
   if (isDuplicate(problem.tests, input)) return fail('duplicate', 'an equivalent test already exists');

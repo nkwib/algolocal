@@ -67,6 +67,15 @@ export default function ProblemPage() {
   // Track current code for AI chat context
   const [currentCode, setCurrentCode] = useState<string>('');
   const [codeLanguage, setCodeLanguage] = useState<string>('javascript');
+
+  // 辅助使用情况：粘性到本次题目会话，写进 attempt 事件供徽章统计。
+  // 旧事件没有这些字段，读取端按「未知」处理，不会误发「无外援」。
+  const usedTraceRef = useRef(false);
+  const usedAiRef = useRef(false);
+  useEffect(() => {
+    usedTraceRef.current = false;
+    usedAiRef.current = false;
+  }, [id]);
   
   // Handle code changes from CodeRunner
   const handleCodeChange = useCallback((code: string, language: string) => {
@@ -253,6 +262,9 @@ export default function ProblemPage() {
         passedTests,
         allPassed,
         totalExecutionTimeMs: result.performance?.totalExecutionTime,
+        traceOpened: usedTraceRef.current,
+        aiUsed: usedAiRef.current,
+        coldResolve: cold,
       });
     }
   };
@@ -693,6 +705,8 @@ export default function ProblemPage() {
                 onCodeChange={handleCodeChange}
                 disableAiSolution={drillAidLocked}
                 cold={cold}
+                onTraceOpened={() => { usedTraceRef.current = true; }}
+                onAiSolutionUsed={() => { usedAiRef.current = true; }}
                 onAiAssistUsed={
                   problem?.drill && drillId && drillStepId
                     ? () => revealAid(drillId, drillStepIds, drillStepId)
@@ -710,11 +724,10 @@ export default function ProblemPage() {
           problem={problem} 
           currentCode={currentCode}
           codeLanguage={codeLanguage}
-          onOpen={
-            problem?.drill && drillId && drillStepId
-              ? () => revealAid(drillId, drillStepIds, drillStepId)
-              : undefined
-          }
+          onOpen={() => {
+            usedAiRef.current = true;
+            if (problem?.drill && drillId && drillStepId) revealAid(drillId, drillStepIds, drillStepId);
+          }}
         />
       )}
     </AppShell>

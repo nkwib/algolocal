@@ -6,37 +6,24 @@
  * 换一道同题型的题重做才有迁移价值，盯着同一道题重刷只是背答案。
  */
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Badge, Button, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import { IconRepeat } from '@tabler/icons-react';
 import { useI18n, useTranslation } from '../contexts/I18nContext';
-import { loadPracticeAttemptEvents, PRACTICE_STATS_UPDATED_EVENT } from '../lib/practiceStats';
+import { usePracticeStatsVersion } from '../hooks/usePracticeStatsVersion';
+import { loadPracticeAttemptEvents } from '../lib/practiceStats';
 import {
   buildReviewQueue,
   nextReviewAtMs,
   type ReviewProblemLite,
 } from '../lib/review/queue';
 
-const STORAGE_KEY = 'practice-attempt-events-v1';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function ReviewQueueCard({ problems }: { problems: ReviewProblemLite[] }) {
   const { t } = useTranslation();
   const { locale } = useI18n();
-  const [version, setVersion] = useState(0);
-
-  useEffect(() => {
-    const bump = () => setVersion((v) => v + 1);
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEY) bump();
-    };
-    window.addEventListener(PRACTICE_STATS_UPDATED_EVENT, bump);
-    window.addEventListener('storage', onStorage);
-    return () => {
-      window.removeEventListener(PRACTICE_STATS_UPDATED_EVENT, bump);
-      window.removeEventListener('storage', onStorage);
-    };
-  }, []);
+  const version = usePracticeStatsVersion();
 
   const problemById = useMemo(() => new Map(problems.map((p) => [p.id, p])), [problems]);
 

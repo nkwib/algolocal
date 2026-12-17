@@ -816,5 +816,39 @@
     "wrong": "你答的是 {{given}}，实际录制值是 {{expected}}。",
     "revealed": "录制值是 {{expected}}。",
     "jump": "跳到第 {{step}} 步"
+  },
+  "badges": {
+    "cardTitle": "徽章",
+    "progress": "{{progress}} / {{target}}",
+    "cold-clear": {
+      "title": "冷启动"
+    },
+    "no-lifeline": {
+      "title": "无外援"
+    },
+    "comeback": {
+      "title": "复活"
+    },
+    "breadth": {
+      "title": "广度"
+    },
+    "deep-core": {
+      "title": "深度"
+    },
+    "interleaved-day": {
+      "title": "交叉日"
+    }
+  },
+  "session": {
+    "cardTitle": "今日训练",
+    "new": "新题",
+    "review": "复习",
+    "variant": "变体",
+    "open": "打开"
+  },
+  "mastery": {
+    "cardTitle": "题型强度",
+    "mastered": "已掌握",
+    "empty": "做过几道题之后，这里会显示各题型的保持度。"
   }
 }

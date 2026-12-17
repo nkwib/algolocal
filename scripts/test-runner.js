@@ -29,7 +29,17 @@ class TestRunner {
       {
         name: 'Review Queue',
         file: 'tests/review',
-        description: 'Spaced re-solve queue: due patterns and vehicle problems computed from local attempt events'
+        description: 'Spaced re-solve queue and session planning: due patterns, vehicle problems and the new/review/variant split'
+      },
+      {
+        name: 'Badge Certification',
+        file: 'tests/badges',
+        description: 'Badges computed from local attempt events: cold clears, no-lifeline runs, comebacks, breadth, depth and interleaving'
+      },
+      {
+        name: 'Pattern Mastery',
+        file: 'tests/mastery',
+        description: 'Decayed-Beta pattern strength: priors, assisted runs, forgetting over time and mastery thresholds'
       },
       {
         name: 'AI Provider & Streaming',

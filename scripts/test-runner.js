@@ -37,6 +37,11 @@ class TestRunner {
         description: 'Per-problem, per-language code draft persistence'
       },
       {
+        name: 'Chat Dock',
+        file: 'tests/chat',
+        description: 'AI chat dock prefs: floating or sidebar mode, width clamp, AppShell aside config and persistence'
+      },
+      {
         name: 'Custom Tests',
         file: 'tests/customTests',
         description: 'Custom case execution, input validation, reference-computed expected values, per-problem case storage and AI edge-case filtering'

@@ -33,6 +33,7 @@ import { hashCode } from '../../src/lib/drills/hash';
 import { recordAttempt, revealAid } from '../../src/lib/drills/store';
 import { aidsLocked } from '../../src/lib/drills/gating';
 import { useChatDock } from '../../src/hooks/useChatDock';
+import ChatToggleButton from '../../src/components/chat/ChatToggleButton';
 
 const CodeRunner = dynamic(() => import('../../src/components/CodeRunner'), { ssr: false });
 const AIChatDialog = dynamic(() => import('../../src/components/AIChatDialog'), { ssr: false });
@@ -426,16 +427,27 @@ export default function ProblemPage() {
         backHref="/"
         title={problem.title[locale as keyof typeof problem.title] || problem.title.zh}
         actions={
-          <Button
-            component={Link}
-            href="/add-problem"
-            variant="light"
-            size="xs"
-            leftSection={<IconPlus size={14} />}
-            visibleFrom="sm"
-          >
-            {t('homepage.addProblem')}
-          </Button>
+          <Group gap="xs" wrap="nowrap">
+            {!drillAidLocked && (
+              <ChatToggleButton
+                label={t('aiChat.title')}
+                onOpen={() => {
+                  usedAiRef.current = true;
+                  if (problem?.drill && drillId && drillStepId) revealAid(drillId, drillStepIds, drillStepId);
+                }}
+              />
+            )}
+            <Button
+              component={Link}
+              href="/add-problem"
+              variant="light"
+              size="xs"
+              leftSection={<IconPlus size={14} />}
+              visibleFrom="sm"
+            >
+              {t('homepage.addProblem')}
+            </Button>
+          </Group>
         }
       />
 
@@ -747,17 +759,9 @@ export default function ProblemPage() {
         </div>
       </AppShell.Main>
       
-      {/* AI Chat Dialog: drill 步骤在首次尝试前锁定；打开即视为使用辅助（粘性曝光） */}
+      {/* AI 对话：drill 步骤在首次尝试前锁定；页头按钮打开即视为使用辅助（粘性曝光） */}
       {!drillAidLocked && (
-        <AIChatDialog 
-          problem={problem} 
-          currentCode={currentCode}
-          codeLanguage={codeLanguage}
-          onOpen={() => {
-            usedAiRef.current = true;
-            if (problem?.drill && drillId && drillStepId) revealAid(drillId, drillStepIds, drillStepId);
-          }}
-        />
+        <AIChatDialog problem={problem} currentCode={currentCode} codeLanguage={codeLanguage} />
       )}
     </AppShell>
   );

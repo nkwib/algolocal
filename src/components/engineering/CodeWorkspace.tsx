@@ -50,6 +50,7 @@ import previewStyles from './RenderPreview.module.css';
 import { useProjectRunner } from '../../hooks/useProjectRunner';
 import { useAiConfig } from '../../hooks/useAiConfig';
 import { useChatDock } from '../../hooks/useChatDock';
+import ChatToggleButton from '../chat/ChatToggleButton';
 import { analyzeWorkspace } from '../../lib/engineering/analysis';
 import { requestStructuredStream } from '../../lib/streamRequest';
 import { computeScoreCard } from '../../lib/engineering/scoring';
@@ -335,6 +336,7 @@ export default function CodeWorkspace({ session, registerClearResults }: CodeWor
                 visibleFrom="sm"
               />
             )}
+            <ChatToggleButton label={t('engineering.chat.title')} />
             <Button
               size="xs"
               color="violet"

@@ -78,7 +78,7 @@ export default function EngineeringChat(props: EngineeringChatProps) {
           {t('engineering.stage.label', { current: props.stageIndex + 1, total: props.stageCount })}
         </Badge>
       }
-      floating={{ fabSize: 52, fabZIndex: 300, modalSize: 'xl', bodyClassName: 'chat-modal-body-66' }}
+      floating={{ modalSize: 'xl', bodyClassName: 'chat-modal-body-66' }}
     >
       <ChatPanel
         messages={chat.messages}

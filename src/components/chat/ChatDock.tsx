@@ -3,7 +3,6 @@ import { ActionIcon, AppShell, Group, Modal, Text, Tooltip, useMantineTheme } fr
 import { useMediaQuery } from '@mantine/hooks';
 import {
   IconLayoutSidebarRight,
-  IconMessageCircle,
   IconPictureInPicture,
   IconRobot,
   IconX,
@@ -12,8 +11,6 @@ import { useTranslation } from '../../contexts/I18nContext';
 import { useChatDock } from '../../hooks/useChatDock';
 
 interface FloatingLook {
-  fabSize: number;
-  fabZIndex: number;
   modalSize: string;
   bodyClassName: string;
 }
@@ -21,17 +18,15 @@ interface FloatingLook {
 interface ChatDockProps {
   title: string;
   headerExtra?: React.ReactNode;
-  /** 用户点开对话时回调（任一模式），切换模式不会再触发 */
-  onOpen?: () => void;
   floating: FloatingLook;
   children: React.ReactNode;
 }
 
 /**
- * AI 对话的外壳：浮动按钮 + 弹窗，或 AppShell 右侧边栏。
+ * AI 对话的外壳：弹窗，或 AppShell 右侧边栏。开关是页头上的 ChatToggleButton。
  * 会话状态在调用方的 useChatStream 里，切换模式只是换个容器，对话和进行中的流都还在。
  */
-export default function ChatDock({ title, headerExtra, onOpen, floating, children }: ChatDockProps) {
+export default function ChatDock({ title, headerExtra, floating, children }: ChatDockProps) {
   const { t } = useTranslation();
   const theme = useMantineTheme();
   const dock = useChatDock();
@@ -81,31 +76,6 @@ export default function ChatDock({ title, headerExtra, onOpen, floating, childre
 
   return (
     <>
-      {!(docked && dock.open) && (
-        <Tooltip label={title} position="left">
-          <ActionIcon
-            size={floating.fabSize}
-            radius="xl"
-            variant="filled"
-            color="violet"
-            aria-label={title}
-            onClick={() => {
-              setOpen(true);
-              onOpen?.();
-            }}
-            style={{
-              position: 'fixed',
-              bottom: 24,
-              right: 24,
-              zIndex: floating.fabZIndex,
-              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
-            }}
-          >
-            <IconMessageCircle size={floating.fabSize / 2} />
-          </ActionIcon>
-        </Tooltip>
-      )}
-
       {docked ? (
         <AppShell.Aside inert={!dock.open} withBorder={false} style={{ flexDirection: 'row' }}>
           <div

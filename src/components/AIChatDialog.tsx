@@ -17,15 +17,12 @@ interface AIChatDialogProps {
   };
   currentCode?: string;
   codeLanguage?: string;
-  /** 用户点开对话时回调（浮窗或侧栏）：drill 页面据此记录粘性辅助曝光。 */
-  onOpen?: () => void;
 }
 
 export default function AIChatDialog({
   problem,
   currentCode,
   codeLanguage,
-  onOpen,
 }: AIChatDialogProps) {
   const { t } = useTranslation();
   const { locale } = useI18n();
@@ -71,8 +68,7 @@ export default function AIChatDialog({
   return (
     <ChatDock
       title={t('aiChat.title')}
-      onOpen={onOpen}
-      floating={{ fabSize: 56, fabZIndex: 1000, modalSize: 'lg', bodyClassName: 'chat-modal-body-60' }}
+      floating={{ modalSize: 'lg', bodyClassName: 'chat-modal-body-60' }}
     >
       <Paper p="xs" withBorder style={{ borderRadius: 0 }}>
         <Group gap="xs">

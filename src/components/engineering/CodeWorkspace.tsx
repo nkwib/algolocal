@@ -49,6 +49,7 @@ import ErrorBoundary from '../ErrorBoundary';
 import previewStyles from './RenderPreview.module.css';
 import { useProjectRunner } from '../../hooks/useProjectRunner';
 import { useAiConfig } from '../../hooks/useAiConfig';
+import { useChatDock } from '../../hooks/useChatDock';
 import { analyzeWorkspace } from '../../lib/engineering/analysis';
 import { requestStructuredStream } from '../../lib/streamRequest';
 import { computeScoreCard } from '../../lib/engineering/scoring';
@@ -137,6 +138,7 @@ export default function CodeWorkspace({ session, registerClearResults }: CodeWor
   );
   const [dragging, setDragging] = useState<'horizontal' | 'vertical' | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const dock = useChatDock();
 
   const [quality, setQuality] = useState<QualityReport | null>(null);
   const [scoreCard, setScoreCard] = useState<ScoreCard | null>(null);
@@ -306,7 +308,12 @@ export default function CodeWorkspace({ session, registerClearResults }: CodeWor
   const revealedHints = progress.revealedHints[stage.id] || 0;
 
   return (
-    <AppShell header={{ height: HEADER_HEIGHT }} padding="0">
+    <AppShell
+      header={{ height: HEADER_HEIGHT }}
+      aside={dock.aside}
+      transitionDuration={dock.dragging ? 0 : undefined}
+      padding="0"
+    >
       <AppHeader
         backHref="/projects"
         title={pick(project.title)}

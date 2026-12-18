@@ -32,6 +32,7 @@ import { getDrillDefinition } from '../../src/lib/drills/definitions';
 import { hashCode } from '../../src/lib/drills/hash';
 import { recordAttempt, revealAid } from '../../src/lib/drills/store';
 import { aidsLocked } from '../../src/lib/drills/gating';
+import { useChatDock } from '../../src/hooks/useChatDock';
 
 const CodeRunner = dynamic(() => import('../../src/components/CodeRunner'), { ssr: false });
 const AIChatDialog = dynamic(() => import('../../src/components/AIChatDialog'), { ssr: false });
@@ -63,6 +64,12 @@ export default function ProblemPage() {
   const drillBudgetSteps = drillDef ? drillDef.steps.filter((s) => s.judge).map((s) => s.id) : [];
   const drillStepState = drillDef && drillStepId ? drillProgress?.steps?.[drillStepId] : null;
   const drillAidLocked = Boolean(drillDef && aidsLocked(drillStepState));
+  const dock = useChatDock();
+  const { setOpen: setDockOpen } = dock;
+  // 锁定的 drill 步骤不能露出停靠的对话
+  useEffect(() => {
+    if (drillAidLocked) setDockOpen(false);
+  }, [drillAidLocked, setDockOpen]);
   
   // Track current code for AI chat context
   const [currentCode, setCurrentCode] = useState<string>('');
@@ -79,7 +86,9 @@ export default function ProblemPage() {
     solutionViewedRef.current = false;
     // 换题时收起题解，否则上一题展开的状态会带过来、却没记成「看过题解」
     setShowSolution(false);
-  }, [id]);
+    // 侧栏同理：开着进新题就不会经过 onOpen，新题的 AI 使用会漏记
+    setDockOpen(false);
+  }, [id, setDockOpen]);
   
   // Handle code changes from CodeRunner
   const handleCodeChange = useCallback((code: string, language: string) => {
@@ -408,6 +417,8 @@ export default function ProblemPage() {
   return (
     <AppShell
       header={{ height: HEADER_HEIGHT }}
+      aside={drillAidLocked ? undefined : dock.aside}
+      transitionDuration={dock.dragging ? 0 : undefined}
       padding="0"
     >
       {/* Header with title and controls */}

@@ -77,6 +77,12 @@ function clone<T>(value: T): T {
   return value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
 }
 
+/** 原地贴上 resourceVersion，只用于调用方独占的对象 */
+function stamp(object: KubeObject, revision: number): KubeObject {
+  object.metadata = { ...object.metadata, resourceVersion: String(revision) };
+  return object;
+}
+
 /** k8s 的时间戳格式：RFC3339，秒级，不带毫秒 */
 export function formatTimestamp(epochMs: number): string {
   return new Date(epochMs).toISOString().replace(/\.\d{3}Z$/, 'Z');
@@ -283,7 +289,8 @@ export class Registry {
       throw error;
     }
 
-    let items = result.kvs.map((kv) => this.decorate(kv.value as KubeObject, kv.modRevision));
+    // store.range 已经给了每次调用独有的深拷贝，再拷一遍是白费
+    let items = result.kvs.map((kv) => stamp(kv.value as KubeObject, kv.modRevision));
 
     if (options.labelSelector) {
       const matches = parseLabelSelector(options.labelSelector);
@@ -741,9 +748,7 @@ export class Registry {
 
   /** 把存储层的 modRevision 贴成对象的 resourceVersion */
   private decorate(object: KubeObject, revision: number): KubeObject {
-    const copy = clone(object);
-    copy.metadata = { ...copy.metadata, resourceVersion: String(revision) };
-    return copy;
+    return stamp(clone(object), revision);
   }
 
   private assertScope(definition: ResourceDefinition, namespace: string | undefined): void {

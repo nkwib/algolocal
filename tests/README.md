@@ -1,13 +1,13 @@
 # Tests
 
-Four suites live here. Three of them cover the code paths the app uses today; the fourth predates the move to in-browser execution and is kept for reference.
+One directory per area of the app. These have their own scripts:
 
 | Suite | Command | What it covers |
 | --- | --- | --- |
 | `tests/engineering` | `npm run test:engineering` | Virtual clock, lab sandbox, module runtime, spec framework, metric gates, scoring, and every preset project stage in both languages |
 | `tests/ai` | `npm run test:ai` | Provider selection and model capabilities, the SSE streaming protocol, JSON extraction from model replies |
 | `tests/editor` | `npm run test:editor` | Per-problem, per-language draft persistence |
-| `tests/api` | `npm run test:api` | The old server-side runner (see below) |
+| `tests/api` | `npm run test:api` | Problem data integrity, every reference solution against its own tests, the problem library and the add-test endpoint |
 
 ## Engineering runtime
 
@@ -19,22 +19,26 @@ Every preset stage is executed twice: once with its reference implementation, wh
 
 The rest are regressions, each tied to a bug that shipped: counters that read as NaN instead of zero, `deepEqual` treating any two Dates as equal, a throwing timer callback escaping as an uncaught global error, `afterAll` running after the first case instead of the last, an untouched workspace scoring 75 out of 100.
 
-## API suite
-
-`tests/api` targets `pages/api/run.ts`, an endpoint that no longer exists. Code now runs in the browser through WASM, and only JavaScript, TypeScript and Python are supported; the Java, C++ and C paths these tests exercise were removed with the endpoint. The files are still here because parts of them (problem data validation in `problem-data.test.js`) are worth salvaging, but the suite as a whole fails and `npm test` fails with it.
-
 ## Running them
 
 ```bash
-npm run test:engineering
-npm run test:ai
-npm run test:editor
-
-# Everything, including the stale API suite
-npm test
+npm test                           # fast tier, a few seconds
+npm run test:full                  # all tiers, about 90 s
+npm run test:full -- tests/llmlab  # one area across all tiers
 ```
 
-Jest runs in the Node environment with a 30 second timeout and a single worker, since several tests execute generated code. `jest.setup.js` extends the timeout further and quiets console output.
+Each file belongs to a tier by its suffix (see `jest.config.js`):
+
+| Suffix | Tier | What lives there |
+| --- | --- | --- |
+| `.test.ts`, `.test.js` | fast | Everything else. `npm test` runs only this tier |
+| `.slow.test.ts` | slow | Stage sweeps and the tests against the real kubectl/helm build |
+| `.pyodide.test.ts` | pyodide | Suites that start Pyodide. They need `--experimental-vm-modules`, which breaks the opslab suites, so they get their own jest pass |
+| `.serial.test.ts` | serial | Wall-clock throughput budgets. Under parallel load they measure half speed, so they run last, one file at a time |
+
+`test:full` runs fast and slow together, then pyodide, then serial. Plain `npx jest <path>` runs the fast tier; set `TEST_TIER=fast,slow` to include slow files. The stage sweeps live in `stages.shared.ts` and run as `stages-<k>` part files so jest workers take them in parallel; adding a part file splits them further (see `tests/stageParts.ts`).
+
+Jest runs in the Node environment with a 30 second timeout, on half the CPU cores. `jest.setup.js` extends the timeout further and quiets console output.
 
 ## Adding a test
 

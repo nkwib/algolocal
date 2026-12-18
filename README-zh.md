@@ -168,6 +168,8 @@ npm start
 |---|---|
 | `npm run dev` | 开发服务器 |
 | `npm run build` | 生产构建 |
+| `npm test` | 快速档，并行跑，几秒钟；不含实验台关卡的反向验证与 Pyodide 套件 |
+| `npm run test:full` | 全部测试，含每一关参考解与起始代码的反向验证（约 90 秒） |
 | `npm run test:engineering` | 工程运行时与预置题目测试 |
 | `npm run test:ai` | 服务商、流式协议与 JSON 解析测试 |
 | `npm run test:editor` | 草稿持久化测试 |

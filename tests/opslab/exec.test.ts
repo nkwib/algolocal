@@ -4,7 +4,7 @@
  * 分三层：WebSocket 本身（握手 + 分帧）、k8s 的通道协议（v5.channel.k8s.io）、
  * 以及 Pod 里那个真的会跑命令的 shell。
  *
- * 真 kubectl 打进来的那一遍在 kubectl-integration.test.ts —— 这里证明的是
+ * 真 kubectl 打进来的那一遍在 kubectl-integration.slow.test.ts，这里证明的是
  * 「协议写对了」，那里证明的是「kubectl 接受」。
  */
 import {

@@ -998,7 +998,7 @@ loss 掉下来只可能来自注意力真的在工作。第 16 关那条「打�
 | 确定性 | 两个独立 Pyodide 实例跑同一份脚本，loss 序列逐位一致 |
 | 禁用算子 | 精确计数，报得出是哪一个 |
 
-学员那一份长这样（完整版在 `tests/llmlab/nanotorch.test.ts` 里）：
+学员那一份长这样（完整版在 `tests/llmlab/nanotorch.pyodide.test.ts` 里）：
 
 ```python
 class Block(nn.Module):

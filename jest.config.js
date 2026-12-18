@@ -5,14 +5,44 @@ const createJestConfig = nextJest({
   dir: './',
 })
 
+/**
+ * 测试按文件名后缀分档：
+ *   fast     没有档位后缀的文件，npm test 只跑这一档，几秒钟
+ *   slow     *.slow.test.ts，一个文件就要十几秒的：关卡反向验证、打真 kubectl 的集成测试
+ *   pyodide  *.pyodide.test.ts，要在 jest 里起 Pyodide
+ *   serial   *.serial.test.ts，拿墙钟量吞吐的，要独占机器，一次只跑一个文件
+ * TEST_TIER 用逗号列出要跑的档，默认 fast。pyodide 和 serial 只能单独跑，原因见 MUST_RUN_ALONE。
+ * 几次运行由 scripts/test-runner.js --full 串起来。
+ */
+const TIERS = (process.env.TEST_TIER || 'fast').split(',')
+const TIER_SUFFIX = {
+  slow: '\\.slow\\.test\\.',
+  pyodide: '\\.pyodide\\.test\\.',
+  serial: '\\.serial\\.test\\.',
+}
+const MUST_RUN_ALONE = {
+  pyodide: 'it needs --experimental-vm-modules, which breaks cel-js in the opslab tests',
+  serial: 'its tests measure wall-clock time and need the machine to themselves',
+}
+for (const tier of TIERS) {
+  if (tier !== 'fast' && !TIER_SUFFIX[tier]) {
+    throw new Error(`Unknown TEST_TIER "${tier}", expected a comma list of fast, ${Object.keys(TIER_SUFFIX).join(', ')}`)
+  }
+  if (MUST_RUN_ALONE[tier] && TIERS.length > 1) {
+    throw new Error(`TEST_TIER=${tier} must run alone: ${MUST_RUN_ALONE[tier]}`)
+  }
+}
+
 // Add any custom config to be passed to Jest
 const customJestConfig = {
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   testEnvironment: 'node',
-  testMatch: [
-    '<rootDir>/tests/**/*.test.js',
-    '<rootDir>/tests/**/*.test.ts'
-  ],
+  testMatch: TIERS.includes('fast')
+    ? ['<rootDir>/tests/**/*.test.js', '<rootDir>/tests/**/*.test.ts']
+    : TIERS.map((tier) => `<rootDir>/tests/**/*.${tier}.test.ts`),
+  testPathIgnorePatterns: Object.keys(TIER_SUFFIX)
+    .filter((tier) => !TIERS.includes(tier))
+    .map((tier) => TIER_SUFFIX[tier]),
   collectCoverageFrom: [
     'pages/api/**/*.{js,ts}',
     'src/**/*.{js,ts,tsx}',
@@ -21,7 +51,7 @@ const customJestConfig = {
   ],
   coverageReporters: ['text', 'lcov', 'html'],
   testTimeout: 30000, // 30 seconds timeout for API tests
-  maxWorkers: 1, // Run tests sequentially to avoid conflicts
+  maxWorkers: TIERS.includes('serial') ? 1 : '50%',
 }
 
 /**

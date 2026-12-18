@@ -3,7 +3,7 @@
  *
  * 要改 nanotorch，改 src/lib/llmlab/python/nanotorch/*.py，
  * 然后跑一遍 `node scripts/build-nanotorch.js`。
- * 忘了跑的话 tests/llmlab/nanotorch.test.ts 会红。
+ * 忘了跑的话 tests/llmlab/nanotorch.pyodide.test.ts 会红。
  */
 
 /** 路径 -> 源码。写进 Pyodide 的虚拟文件系统时按这个 key 落盘 */

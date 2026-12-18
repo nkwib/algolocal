@@ -124,20 +124,20 @@ async function main() {
      * ops 形态的反向验证不在这里。
      *
      * 那些关卡要先起一个真集群、跑一遍参考命令，还要 136MB 的 CLI 产物，
-     * 放在 tests/opslab/stages.test.ts 里做（按产物在不在决定跑不跑）。
+     * 放在 tests/opslab/stages.slow.test.ts 里做（按产物在不在决定跑不跑）。
      * 这里明说一句，免得「跳过」被读成「验过了」。
      */
     if (rawProject.workspace?.kind === 'gpu') {
       console.log(
         `  gpu 形态，共 ${rawProject.stages.length} 关；反向验证见 `
-          + 'tests/gpulab/stages.shared.ts（npx jest tests/gpulab/stages）'
+          + 'tests/gpulab/stages.shared.ts（npm run test:full -- tests/gpulab/stages）'
       );
       continue;
     }
     if (rawProject.workspace?.kind === 'ops') {
       console.log(
         `  ops 形态，共 ${rawProject.stages.length} 关；反向验证见 `
-          + 'tests/opslab/stages.test.ts（npx jest tests/opslab/stages）'
+          + 'tests/opslab/stages.slow.test.ts（npm run test:full -- tests/opslab/stages）'
       );
       continue;
     }

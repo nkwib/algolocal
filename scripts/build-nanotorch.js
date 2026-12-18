@@ -15,7 +15,7 @@
  *
  * 生成物进仓库（几十 KB），和算子核的 .wasm 一个待遇：
  * 日常开发不需要跑这个脚本，改了 .py 才需要。
- * `tests/llmlab/nanotorch.test.ts` 会重新生成一遍并逐字节比对，
+ * `tests/llmlab/nanotorch.pyodide.test.ts` 会重新生成一遍并逐字节比对，
  * 所以「改了 .py 忘了重新生成」会当场红 —— 那种情况下代码看着是新的、跑的是旧的。
  *
  * 用法：
@@ -54,7 +54,7 @@ function render(entries) {
  *
  * 要改 nanotorch，改 src/lib/llmlab/python/nanotorch/*.py，
  * 然后跑一遍 \`node scripts/build-nanotorch.js\`。
- * 忘了跑的话 tests/llmlab/nanotorch.test.ts 会红。
+ * 忘了跑的话 tests/llmlab/nanotorch.pyodide.test.ts 会红。
  */
 
 /** 路径 -> 源码。写进 Pyodide 的虚拟文件系统时按这个 key 落盘 */

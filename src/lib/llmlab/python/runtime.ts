@@ -158,6 +158,9 @@ export async function loadPythonRuntime(options: LoadPythonOptions): Promise<Pyt
 
   py.setStdout({ batched: (s: string) => { stdout += `${s}\n`; } });
   py.setStderr({ batched: (s: string) => { stderr += `${s}\n`; } });
+  // 学员脚本没有交互输入，stdin 一律给 EOF。Pyodide 的默认值在浏览器里是 prompt() 弹窗，
+  // 在 Node 里同步读 fd 0：fd 0 是没人写的管道时（jest worker、CI）会无限重试，整个进程卡死。
+  py.setStdin({ stdin: () => null });
   py.runPython(DETERMINISM_PRELUDE);
 
   return {

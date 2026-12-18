@@ -62,5 +62,7 @@ module.exports = async () => {
     ],
     coverageReporters: ['text', 'lcov', 'html'],
     maxWorkers: '50%',
+    // 冷缓存时也先起最慢的文件（关卡分片按 tests/stageWeights.json 估）
+    testSequencer: '<rootDir>/tests/harness/sequencer.js',
   }
 }

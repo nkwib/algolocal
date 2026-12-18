@@ -1,0 +1,34 @@
+/**
+ * Test order for a run: longest first, so no worker is left with a slow file at the end.
+ *
+ * jest's default sequencer does this only when its cache has a duration for the file;
+ * without one (a fresh checkout, CI) it falls back to file size, and the stage part
+ * files are three lines long, so the slowest work in the suite would start last.
+ * Here a file without a cached duration is estimated from tests/stageWeights.json if it
+ * is a stage part, otherwise from its project.
+ */
+const Sequencer = require('@jest/test-sequencer').default;
+const { estimatePart } = require('../stageParts');
+
+// 没有缓存也不是分片文件时的估计（秒）：slow / pyodide 的文件动辄几秒，fast 的按定义不到 3 秒
+const PROJECT_GUESS = { slow: 5, pyodide: 5, fast: 0 };
+
+class LongestFirstSequencer extends Sequencer {
+  sort(tests) {
+    const estimates = new Map();
+    for (const test of tests) {
+      test.duration = this.time(test);
+      const project = test.context.config.displayName?.name;
+      estimates.set(test, test.duration != null
+        ? test.duration / 1000
+        : estimatePart(test.path) ?? PROJECT_GUESS[project] ?? 0);
+    }
+    const size = (test) => test.context.hasteFS.getSize(test.path) ?? 0;
+    return tests.sort((a, b) =>
+      Number(this.hasFailed(b)) - Number(this.hasFailed(a))
+      || estimates.get(b) - estimates.get(a)
+      || size(b) - size(a));
+  }
+}
+
+module.exports = LongestFirstSequencer;

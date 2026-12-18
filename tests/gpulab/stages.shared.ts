@@ -88,16 +88,16 @@ function referenceReport(project: EngineeringProject, stage: ProjectStage): Retu
 }
 
 /**
- * 由 stages-<k>.slow.test.ts 调用，只定义归这一份的关卡，分法见 tests/stageParts.ts。
+ * 由 stages-<k>.slow.test.ts 调用，只定义归这一份的关卡，分法见 tests/stageParts.js。
  * 只读 projects.json 的静态检查在 stages.test.ts（fast）。
  */
 export function describeGpuStages(testFile: string): void {
-  const { owns } = stagePart(testFile);
+  const { owns } = stagePart(testFile, GPU_PROJECTS.flatMap((project) => project.stages.map((stage) => stage.id)));
 
   for (const project of GPU_PROJECTS) {
     describe(project.id, () => {
       project.stages.forEach((stage, index) => {
-        if (!owns(index)) return;
+        if (!owns(stage.id)) return;
         describe(`第 ${index + 1} 关：${stage.id}`, () => {
           it('参考解：用例与门槛全绿', async () => {
             const report = await referenceReport(project, stage);

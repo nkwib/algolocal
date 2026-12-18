@@ -17,7 +17,7 @@ import { join } from 'path';
 import { buildWorld, mergeWorldSpec, runTrainStage } from '../../src/lib/llmlab/lab';
 import type { TrainWorldSpec } from '../../src/lib/llmlab/lab/spec';
 import type { EngineeringProject, ProjectStage, StageRunReport } from '../../src/lib/engineering/types';
-import { stagePart, type StagePart } from '../stageParts';
+import { stagePart } from '../stageParts';
 
 const ROOT = join(__dirname, '..', '..');
 const WASM = readFileSync(join(ROOT, 'public', 'llmlab', 'llmlab-kernels.wasm'));
@@ -75,18 +75,20 @@ function describeFailures(report: StageRunReport): string {
 const project = loadProject();
 
 /**
- * 由 stages-<k>.pyodide.test.ts 调用，只定义归这一份的关卡，分法见 tests/stageParts.ts。
- * 同一个会话跑第二次那条不分关卡，放在第 1 份；只读 projects.json 的静态检查在 stages.test.ts（fast）。
+ * 由 stages-<k>.pyodide.test.ts 调用，只定义归这一份的关卡，分法见 tests/stageParts.js。
+ * 「同一个会话跑第二次」不属于哪一关，自己算一个分片单位；只读 projects.json 的静态检查在 stages.test.ts（fast）。
  */
+const SECOND_RUN = 'second-run';
+
 export function describeLlmStages(testFile: string): void {
-  const { part, owns } = stagePart(testFile);
+  const { owns } = stagePart(testFile, [...project.stages.map((stage) => stage.id), SECOND_RUN]);
   describeStages(owns);
-  if (part === 1) describeSecondRun();
+  if (owns(SECOND_RUN)) describeSecondRun();
 }
 
-const describeStages = (owns: StagePart['owns']) => describe('llm-from-scratch 的关卡', () => {
+const describeStages = (owns: (unit: string) => boolean) => describe('llm-from-scratch 的关卡', () => {
   project.stages.forEach((stage, index) => {
-    if (!owns(index)) return;
+    if (!owns(stage.id)) return;
     describe(`第 ${index + 1} 关 ${stage.id}`, () => {
       it('参考解：全部用例与门槛全绿', async () => {
         const report = await runStage(project, stage, 'reference');

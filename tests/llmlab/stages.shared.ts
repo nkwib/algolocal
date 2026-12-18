@@ -76,47 +76,15 @@ const project = loadProject();
 
 /**
  * 由 stages-<k>.pyodide.test.ts 调用，只定义归这一份的关卡，分法见 tests/stageParts.ts。
- * 不分关卡的几条（项目级检查、同一个会话跑第二次）放在第 1 份。
+ * 同一个会话跑第二次那条不分关卡，放在第 1 份；只读 projects.json 的静态检查在 stages.test.ts（fast）。
  */
 export function describeLlmStages(testFile: string): void {
   const { part, owns } = stagePart(testFile);
-  describeStages(part, owns);
+  describeStages(owns);
   if (part === 1) describeSecondRun();
 }
 
-const describeStages = (part: number, owns: StagePart['owns']) => describe('llm-from-scratch 的关卡', () => {
-  if (part === 1) it('项目本身是 train 形态，而且声明了世界', () => {
-    expect(project.workspace?.kind).toBe('train');
-    expect((project.workspace as { world?: unknown }).world).toBeTruthy();
-    expect(project.stages.length).toBeGreaterThan(0);
-  });
-
-  if (part === 1) it.each(project.stages.map((s, i) => [i + 1, s.id, s] as const))(
-    '第 %i 关 %s：每一关都要有起始代码、参考解、用例与门槛',
-    (_i, _id, stage) => {
-      expect(Object.keys(stage.train?.files ?? {}).length).toBeGreaterThan(0);
-      expect(Object.keys(stage.train?.referenceFiles ?? {}).length).toBeGreaterThan(0);
-      expect((stage.specs ?? []).length).toBeGreaterThan(0);
-      expect((stage.gates ?? []).length).toBeGreaterThan(0);
-      // 双语，两边都不能空
-      for (const field of ['title', 'goal', 'primer'] as const) {
-        expect(stage[field].zh.length).toBeGreaterThan(10);
-        expect(stage[field].en.length).toBeGreaterThan(10);
-      }
-      // 参考解与起始代码必须**不一样** —— 一样的话反向验证是空转的
-      expect(JSON.stringify(stage.train?.referenceFiles))
-        .not.toBe(JSON.stringify(stage.train?.files));
-    }
-  );
-
-  if (part === 1) it('门槛一条都不许读墙钟', () => {
-    for (const stage of project.stages) {
-      for (const gate of stage.gates ?? []) {
-        expect(gate.metric.startsWith('llm.timing.')).toBe(false);
-      }
-    }
-  });
-
+const describeStages = (owns: StagePart['owns']) => describe('llm-from-scratch 的关卡', () => {
   project.stages.forEach((stage, index) => {
     if (!owns(index)) return;
     describe(`第 ${index + 1} 关 ${stage.id}`, () => {

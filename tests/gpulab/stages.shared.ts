@@ -87,23 +87,15 @@ function referenceReport(project: EngineeringProject, stage: ProjectStage): Retu
   return report;
 }
 
-/** 由 stages-<k>.slow.test.ts 调用，只定义归这一份的关卡，分法见 tests/stageParts.ts */
+/**
+ * 由 stages-<k>.slow.test.ts 调用，只定义归这一份的关卡，分法见 tests/stageParts.ts。
+ * 只读 projects.json 的静态检查在 stages.test.ts（fast）。
+ */
 export function describeGpuStages(testFile: string): void {
-  const { part, owns } = stagePart(testFile);
+  const { owns } = stagePart(testFile);
 
   for (const project of GPU_PROJECTS) {
     describe(project.id, () => {
-      if (part === 1) {
-        it('每一关都写了参考解与门槛', () => {
-          for (const stage of project.stages) {
-            const gpu = (stage as ProjectStage & { gpu?: GpuStageSpec }).gpu;
-            expect(gpu).toBeDefined();
-            expect(Object.keys(gpu?.referenceFiles ?? {}).length).toBeGreaterThan(0);
-            expect((stage.gates ?? []).length).toBeGreaterThan(0);
-          }
-        });
-      }
-
       project.stages.forEach((stage, index) => {
         if (!owns(index)) return;
         describe(`第 ${index + 1} 关：${stage.id}`, () => {

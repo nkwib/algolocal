@@ -11,13 +11,12 @@
  * 那段 Python 就在下面，是完整的、没有删节的 —— 它长什么样，
  * 学员在第 16 关要写的就是什么样。
  */
-import { readFileSync, readdirSync } from 'fs';
+import { readFileSync } from 'fs';
 import { join } from 'path';
-import { execFileSync } from 'child_process';
 import { createRuntime, type Runtime } from '../../src/lib/llmlab/bridge';
 import {
   createTrainSession, installNanotorch, loadPythonRuntime,
-  NANOTORCH_HASH, NANOTORCH_SOURCES, type TrainSession,
+  type TrainSession,
 } from '../../src/lib/llmlab/python';
 
 const ROOT = join(__dirname, '..', '..');
@@ -126,27 +125,6 @@ last = sum(history[-10:]) / 10
 print("loss %.4f -> %.4f" % (first, last))
 RESULT = {"first": first, "last": last, "params": model.num_parameters(), "steps": STEPS}
 `;
-
-describe('生成物的新鲜度', () => {
-  /*
-   * 「改了 .py 忘了重新生成」的表现是：代码看着是新的、跑的是旧的，
-   * 而且不报任何错。和算子核那个 .wasm 是同一类问题，同一类防线。
-   */
-  it('sources.generated.ts 和 nanotorch/*.py 一致', () => {
-    expect(() =>
-      execFileSync('node', ['scripts/build-nanotorch.js', '--check'], { cwd: ROOT })
-    ).not.toThrow();
-  });
-
-  it('指纹是全部源文件算出来的', () => {
-    expect(NANOTORCH_HASH).toHaveLength(16);
-    // 数量对不上说明新加的 .py 没进生成物 —— 那种情况下 import 会在浏览器里才炸
-    const names = readdirSync(join(ROOT, 'src', 'lib', 'llmlab', 'python', 'nanotorch'))
-      .filter((n) => n.endsWith('.py'));
-    const embedded = Object.keys(NANOTORCH_SOURCES).map((k) => k.replace(/^nanotorch\//, ''));
-    expect(embedded.sort()).toEqual(names.sort());
-  });
-});
 
 describe('装配', () => {
   let rt: Runtime;

@@ -9,6 +9,7 @@
  * 后者同样重要 —— 一个「一进来就通过」的关卡，学员做与不做没有区别。
  *
  * 需要 142MB 的 CLI 产物，没有时整组跳过：`bash scripts/build-opslab-wasm.sh`。
+ * 不需要 CLI 的静态检查在 stages.test.ts（fast），产物缺失时也跑。
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -68,10 +69,6 @@ async function attempt(project: EngineeringProject, stage: ProjectStage, solve: 
 describeIfBuilt('ops 关卡的反向验证', () => {
   jest.setTimeout(300_000);
 
-  it('至少有一个 ops 项目', () => {
-    expect(OPS_PROJECTS.length).toBeGreaterThan(0);
-  });
-
   for (const project of OPS_PROJECTS) {
     describe(project.id, () => {
       project.stages.forEach((stage, index) => {
@@ -86,10 +83,6 @@ describeIfBuilt('ops 关卡的反向验证', () => {
         it(`第 ${index + 1} 关 ${stage.id}：什么都不做要挂`, async () => {
           const report = await attempt(project, stage, false);
           expect(report.status).not.toBe('passed');
-        });
-
-        it(`第 ${index + 1} 关 ${stage.id}：写了参考命令`, () => {
-          expect(stage.ops?.referenceCommands?.length ?? 0).toBeGreaterThan(0);
         });
       });
     });

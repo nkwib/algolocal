@@ -39,9 +39,11 @@ export function reviewWithKyverno(
   input: { definition: ResourceDefinition; object: KubeObject; namespace?: string }
 ): KyvernoOutcome {
   const warnings: string[] = [];
-  if (!context.installed()) return { warnings };
+  // 先看策略：没有策略时不用去列 Deployment 判断控制面在不在
+  const policies = context.policies();
+  if (policies.length === 0 || !context.installed()) return { warnings };
 
-  for (const policy of context.policies()) {
+  for (const policy of policies) {
     const spec = (policy.spec ?? {}) as any;
     const audit = (spec.validationFailureAction ?? 'Enforce') === 'Audit';
     for (const rule of spec.rules ?? []) {

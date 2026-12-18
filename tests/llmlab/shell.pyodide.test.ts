@@ -46,12 +46,8 @@ describe('每条命令都要在有限时间内返回', () => {
   ];
 
   it.each(commands)('%p 返回一个字符串，不抛也不挂', async (cmd) => {
-    const out = await Promise.race([
-      runCommand(world, cmd),
-      new Promise<string>((_, reject) =>
-        setTimeout(() => reject(new Error(`命令 ${JSON.stringify(cmd)} 超过 60 秒没返回`)), 60_000)
-      ),
-    ]);
+    // 挂住的话由这条用例的 jest 超时兜底
+    const out = await runCommand(world, cmd);
     expect(typeof out).toBe('string');
   }, 90_000);
 });
@@ -129,11 +125,8 @@ describe('第 1 关的起始代码', () => {
     const starter = project.stages[0].train.files['bpe.py'] as string;
     world.session.writeFile('bpe.py', starter);
 
-    const started = Date.now();
+    // 卡住的话由这条用例的 jest 超时兜底，不量墙钟
     const out = await runCommand(world, 'python bpe.py');
-    const ms = Date.now() - started;
-    console.log(`  起始的 bpe.py：${ms}ms，输出 ${JSON.stringify(out.slice(0, 80))}`);
     expect(out.length).toBeGreaterThan(0);
-    expect(ms).toBeLessThan(60_000);
   }, 120_000);
 });

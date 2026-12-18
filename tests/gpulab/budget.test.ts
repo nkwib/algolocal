@@ -1,14 +1,35 @@
 /**
- * VM 吞吐的预算。量的是墙钟，所以这个文件单独成一档（见 jest.config.js），
- * 等并行的几轮跑完再独占机器跑。
+ * VM 热路径的预算。
  *
- * 并行时 worker 会被排到能效核上，同一个 GEMM 实测只剩 0.67M 到 1.05M warp 指令/秒，
- * 单独跑是 1.5M。而热路径上每条指令多分配一个小对象，单独跑也是 0.67M 左右：
- * 并行下这两种情况分不开，放宽门槛等于不测。
+ * 以前量的是墙钟吞吐（warp 指令/秒），并行时 worker 被排到能效核上，
+ * 「热路径上每条指令多分配一个小对象」和「机器忙」分不开。现在数的是
+ * 这一次 launch 期间的 minor GC：不分配就不触发，和机器快慢无关。
+ * 实测现状 0 次；每条 warp 指令多分配一个小对象就是 7 到 9 次。
  */
+import { PerformanceObserver, constants } from 'perf_hooks';
 import { GpuDevice, compileSource, dim3 } from '../../src/lib/gpulab';
 
+/** 数 run() 期间发生了几次 minor GC（新生代回收） */
+async function countMinorGcs(run: () => void): Promise<number> {
+  const entries: PerformanceEntry[] = [];
+  const observer = new PerformanceObserver((list) => { entries.push(...list.getEntries()); });
+  observer.observe({ entryTypes: ['gc'] });
+  try {
+    run();
+    // GC 条目是 Node 在 GC 之后异步送来的，先让它们送到
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+    entries.push(...observer.takeRecords());
+  } finally {
+    observer.disconnect();
+  }
+  return entries.filter((entry) => (entry as PerformanceEntry & { detail?: { kind?: number } }).detail?.kind === constants.NODE_PERFORMANCE_GC_MINOR).length;
+}
+
 jest.setTimeout(120_000);
+
+// 模拟器是确定性的：同一个 kernel 同一组参数，warp 指令数分毫不差
+const WARP_INSTS = 1_341_440;
 
 function device(): GpuDevice {
   return new GpuDevice({ globalBytes: 4 * 1024 * 1024 });
@@ -45,9 +66,9 @@ describe('执行预算', () => {
     gpu.copyIn(dA, A);
     gpu.copyIn(dB, B);
 
-    const startedAt = Date.now();
-    gpu.launch(kernel, { grid: dim3(n / 16, n / 16), block: dim3(16, 16) }, [dA, dB, dC, n]);
-    const elapsed = Date.now() - startedAt;
+    const minorGcs = await countMinorGcs(() => {
+      gpu.launch(kernel, { grid: dim3(n / 16, n / 16), block: dim3(16, 16) }, [dA, dB, dC, n]);
+    });
 
     // 结果对着 float64 的参考实现比，用相对误差界
     const C = gpu.copyOut(dC, n * n);
@@ -60,13 +81,9 @@ describe('执行预算', () => {
       }
     }
 
-    // 这是**回归哨兵，不是性能指标**。
-    //
-    // jest 自己就吃掉 5–7 倍（SWC 转译 + 模块注册表 + vm 上下文）：同一段代码
-    // 纯 node 下是 13.5M warp 指令/秒，这里只有约 2M。关卡规模按前一个数设计。
-    // 这条断言的作用是「有人往热路径里加了会分配内存的东西」时能立刻发现。
-    const metrics = gpu.metrics();
-    const warpInstsPerSecond = metrics.inst.warpExecuted / Math.max(1, elapsed) * 1000;
-    expect(warpInstsPerSecond).toBeGreaterThan(700_000);
+    // 这是**回归哨兵，不是性能指标**：有人往热路径里加了会分配内存的东西时能立刻发现。
+    // 留一次余量给 launch 开始时新生代恰好快满的情况
+    expect(minorGcs).toBeLessThanOrEqual(1);
+    expect(gpu.metrics().inst.warpExecuted).toBe(WARP_INSTS);
   });
 });

@@ -641,9 +641,7 @@ describe('竖切：Python 里真训一个模型', () => {
   }, 180_000);
 
   it('800 步，loss 从均匀熵掉到信息论地板附近', () => {
-    const t0 = Date.now();
     const { stdout } = session.runScript('train.py', TRAIN_PY);
-    const ms = Date.now() - t0;
 
     const result = session.scriptJson('RESULT') as Record<string, number>;
     const uniform = Math.log(16);
@@ -651,7 +649,7 @@ describe('竖切：Python 里真训一个模型', () => {
 
     console.log(`  ${stdout.trim().split('\n').join(' | ')}`);
     console.log(
-      `  ${ms}ms 共 ${result.steps} 步 → ${(ms / result.steps).toFixed(1)} ms/步；` +
+      `  共 ${result.steps} 步；` +
       `均匀熵 ${uniform.toFixed(3)}，信息论地板 ${floor.toFixed(3)}`
     );
 

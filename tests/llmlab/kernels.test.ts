@@ -13,8 +13,8 @@
  *    只有它抓得到。
  * 3. **确定性**：同一份输入跑两遍，逐位一致。
  *
- * 顺带留一条吞吐量的记录用例（不作断言，机器不同数不同），
- * 好让「原型量到 42 GFLOP/s」这件事在真产物上也有个数可看。
+ * 吞吐量是墙钟量，机器不同数不同，不在这里测；只确认 f32 的 GEMM 真的编进了
+ * SIMD 指令（-msimd128，原型实测 5.0 → 42 GFLOP/s 的来源）。
  */
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -649,21 +649,70 @@ describe('确定性', () => {
   });
 });
 
-describe('吞吐量（只记录，不断言）', () => {
-  it('sgemm 的 GFLOP/s', () => {
-    const mark = K.mark();
-    const M = 512, N = 256, Kd = 256;
-    const a = put(M * Kd, 301), b = put(Kd * N, 302), c = zeros(M * N);
-    K.fn.gemm_nn_f32(a, b, c, M, N, Kd);
-    const reps = 10;
-    const t0 = Date.now();
-    for (let i = 0; i < reps; i++) K.fn.gemm_nn_f32(a, b, c, M, N, Kd);
-    const sec = (Date.now() - t0) / 1000;
-    const gflops = (2 * M * N * Kd * reps) / 1e9 / sec;
-    // 机器不同数不同，所以不断言具体值 —— 只要不是慢到离谱（说明 SIMD 没生效）
-    console.log(`  sgemm ${M}x${N}x${Kd}: ${gflops.toFixed(1)} GFLOP/s`);
-    expect(gflops).toBeGreaterThan(2);
-    K.reset(mark);
+/** 按导出名取一个函数的字节码（只解析够用的几个段） */
+function functionBody(bytes: Uint8Array, exportName: string): Uint8Array {
+  let p = 8;
+  const leb = () => {
+    let value = 0, shift = 0, byte;
+    do { byte = bytes[p++]; value |= (byte & 0x7f) << shift; shift += 7; } while (byte & 0x80);
+    return value >>> 0;
+  };
+  const skipName = () => { const n = leb(); const text = new TextDecoder().decode(bytes.subarray(p, p + n)); p += n; return text; };
+  let imported = 0;
+  let index = -1;
+  let bodies: Uint8Array[] = [];
+  while (p < bytes.length) {
+    const id = bytes[p++];
+    const end = leb() + p;
+    if (id === 2) {
+      for (let n = leb(); n > 0; n--) {
+        skipName(); skipName();
+        const kind = bytes[p++];
+        if (kind === 0) { leb(); imported++; }
+        else if (kind === 1) { p++; if (bytes[p++] & 1) leb(); leb(); }
+        else if (kind === 2) { if (bytes[p++] & 1) leb(); leb(); }
+        else if (kind === 3) p += 2;
+        else if (kind === 4) { p++; leb(); }
+      }
+    } else if (id === 7) {
+      for (let n = leb(); n > 0; n--) {
+        const name = skipName();
+        const kind = bytes[p++];
+        const at = leb();
+        if (kind === 0 && name === exportName) index = at;
+      }
+    } else if (id === 10) {
+      bodies = [];
+      for (let n = leb(); n > 0; n--) { const size = leb(); bodies.push(bytes.subarray(p, p + size)); p += size; }
+    }
+    p = end;
+  }
+  if (index < imported) throw new Error(`${exportName} 不是这个模块里定义的函数`);
+  return bodies[index - imported];
+}
+
+/** 字节码里某个多字节操作码出现了几次 */
+function countOpcode(body: Uint8Array, opcode: number[]): number {
+  let count = 0;
+  for (let i = 0; i + opcode.length <= body.length; i++) {
+    if (opcode.every((byte, j) => body[i + j] === byte)) count++;
+  }
+  return count;
+}
+
+describe('SIMD 路径', () => {
+  // 0xFD 前缀 + LEB128 子操作码
+  const F32X4_ADD = [0xfd, 0xe4, 0x01];
+  const F32X4_MUL = [0xfd, 0xe6, 0x01];
+
+  it('sgemm 编进了 f32x4 乘加，f64 那条路没有', () => {
+    const bytes = readFileSync(WASM);
+    const f32 = functionBody(bytes, 'gemm_nn_f32');
+    expect(countOpcode(f32, F32X4_MUL)).toBeGreaterThan(0);
+    expect(countOpcode(f32, F32X4_ADD)).toBeGreaterThan(0);
+    // 对照组：同一个解析在 f64 版本上一条也找不到，说明找到的不是巧合的字节
+    const f64 = functionBody(bytes, 'gemm_nn_f64');
+    expect(countOpcode(f64, F32X4_MUL) + countOpcode(f64, F32X4_ADD)).toBe(0);
   });
 });
 

@@ -4,9 +4,8 @@
  *
  *   node scripts/test-runner.js [--full] [jest 参数...]
  *
- * 默认只跑 fast 档：一次 jest，多 worker 并行。--full 跑全部，分三次 jest：
- * fast + slow 一起，再单独跑 pyodide 档（要 --experimental-vm-modules），
- * 最后 serial 档独占机器。档位的定义见 jest.config.js。
+ * 默认只跑 fast 档：一次 jest，多 worker 并行。--full 跑全部，分两次 jest：
+ * fast + slow 一起，再单独跑 pyodide 档（要 --experimental-vm-modules）。档位的定义见 jest.config.js。
  * 其余参数原样交给 jest：路径过滤、-t、--coverage 都行。
  */
 const { spawnSync } = require('child_process');
@@ -23,7 +22,7 @@ const jestArgs = args.filter((arg) => arg !== '--full');
 if (run([path.join(__dirname, 'copy-lab-assets.js')]) !== 0) process.exit(1);
 
 const runs = full
-  ? [{ tier: 'fast,slow' }, { tier: 'pyodide', vmModules: true }, { tier: 'serial' }]
+  ? [{ tier: 'fast,slow' }, { tier: 'pyodide', vmModules: true }]
   : [{ tier: 'fast' }];
 
 let exitCode = 0;

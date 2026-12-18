@@ -61,8 +61,12 @@ module.exports = async () => {
       '!**/node_modules/**',
     ],
     coverageReporters: ['text', 'lcov', 'html'],
-    maxWorkers: '50%',
+    // 12 核（8 性能核 + 4 能效核）上实测 test:full：6 个 worker 81 s，8 个 74 s，10 个 80 s
+    // （能效核拖慢了压轴那一关）。67% 在这台机器上就是 8
+    maxWorkers: '67%',
     // 冷缓存时也先起最慢的文件（关卡分片按 tests/stageWeights.json 估）
     testSequencer: '<rootDir>/tests/harness/sequencer.js',
+    // npm test 里单个 fast 文件超过 3 秒就算失败，见文件头
+    reporters: ['default', '<rootDir>/tests/harness/fastBudgetReporter.js'],
   }
 }

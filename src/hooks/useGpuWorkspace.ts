@@ -56,7 +56,7 @@ export interface GpuWorkspaceState {
  *
  * 集群关卡靠这个把卡数从 1 提到 8 —— 前 21 关是单卡的，
  * 让它们白白多出七张空转的卡没有任何好处。
- * 和 `tests/gpulab/stages.test.ts` 里判定时的合并方式必须一致，
+ * 和 `tests/gpulab/stages.shared.ts` 里判定时的合并方式必须一致，
  * 不然「工作台上跑通了、验收却挂」。
  */
 export function mergeGpuWorld(

@@ -17,6 +17,7 @@ import { join } from 'path';
 import { buildWorld, mergeWorldSpec, runTrainStage } from '../../src/lib/llmlab/lab';
 import type { TrainWorldSpec } from '../../src/lib/llmlab/lab/spec';
 import type { EngineeringProject, ProjectStage, StageRunReport } from '../../src/lib/engineering/types';
+import { stagePart, type StagePart } from '../stageParts';
 
 const ROOT = join(__dirname, '..', '..');
 const WASM = readFileSync(join(ROOT, 'public', 'llmlab', 'llmlab-kernels.wasm'));
@@ -73,14 +74,24 @@ function describeFailures(report: StageRunReport): string {
 
 const project = loadProject();
 
-describe('llm-from-scratch 的关卡', () => {
-  it('项目本身是 train 形态，而且声明了世界', () => {
+/**
+ * 由 stages-<k>.pyodide.test.ts 调用，只定义归这一份的关卡，分法见 tests/stageParts.ts。
+ * 不分关卡的几条（项目级检查、同一个会话跑第二次）放在第 1 份。
+ */
+export function describeLlmStages(testFile: string): void {
+  const { part, owns } = stagePart(testFile);
+  describeStages(part, owns);
+  if (part === 1) describeSecondRun();
+}
+
+const describeStages = (part: number, owns: StagePart['owns']) => describe('llm-from-scratch 的关卡', () => {
+  if (part === 1) it('项目本身是 train 形态，而且声明了世界', () => {
     expect(project.workspace?.kind).toBe('train');
     expect((project.workspace as { world?: unknown }).world).toBeTruthy();
     expect(project.stages.length).toBeGreaterThan(0);
   });
 
-  it.each(project.stages.map((s, i) => [i + 1, s.id, s] as const))(
+  if (part === 1) it.each(project.stages.map((s, i) => [i + 1, s.id, s] as const))(
     '第 %i 关 %s：每一关都要有起始代码、参考解、用例与门槛',
     (_i, _id, stage) => {
       expect(Object.keys(stage.train?.files ?? {}).length).toBeGreaterThan(0);
@@ -98,7 +109,7 @@ describe('llm-from-scratch 的关卡', () => {
     }
   );
 
-  it('门槛一条都不许读墙钟', () => {
+  if (part === 1) it('门槛一条都不许读墙钟', () => {
     for (const stage of project.stages) {
       for (const gate of stage.gates ?? []) {
         expect(gate.metric.startsWith('llm.timing.')).toBe(false);
@@ -106,9 +117,9 @@ describe('llm-from-scratch 的关卡', () => {
     }
   });
 
-  describe.each(project.stages.map((s, i) => [i + 1, s.id, s] as const))(
-    '第 %i 关 %s',
-    (_i, _id, stage) => {
+  project.stages.forEach((stage, index) => {
+    if (!owns(index)) return;
+    describe(`第 ${index + 1} 关 ${stage.id}`, () => {
       it('参考解：全部用例与门槛全绿', async () => {
         const report = await runStage(project, stage, 'reference');
         if (report.status !== 'passed') {
@@ -130,8 +141,8 @@ describe('llm-from-scratch 的关卡', () => {
         }
         expect(report.status).not.toBe('passed');
       }, 600_000);
-    }
-  );
+    });
+  });
 });
 
 /**
@@ -148,7 +159,7 @@ describe('llm-from-scratch 的关卡', () => {
  * 上面那两条反向验证拦不住它 —— 它们每次都建一个全新的世界，
  * 正好绕开了「同一个会话跑第二次」这个唯一会出问题的路径。
  */
-describe('同一个会话里跑第二次', () => {
+const describeSecondRun = () => describe('同一个会话里跑第二次', () => {
   it('先通过、再把代码改坏，第二次必须挂', async () => {
     const stage = project.stages[0];
     expect(stage.id).toBe('byte-bpe');

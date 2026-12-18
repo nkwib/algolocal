@@ -130,7 +130,7 @@ async function main() {
     if (rawProject.workspace?.kind === 'gpu') {
       console.log(
         `  gpu 形态，共 ${rawProject.stages.length} 关；反向验证见 `
-          + 'tests/gpulab/stages.test.ts（npx jest tests/gpulab/stages）'
+          + 'tests/gpulab/stages.shared.ts（npx jest tests/gpulab/stages）'
       );
       continue;
     }

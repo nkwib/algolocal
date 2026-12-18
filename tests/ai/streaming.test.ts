@@ -4,6 +4,7 @@
  * 服务端：各家上游的分块格式 -> 统一 SSE 事件
  * 客户端：SSE 事件 -> 文本，重点是任意位置切分的分块
  */
+import { advanceUntilSettled } from '../harness/time';
 import { createSseParser, parseSseLine } from '../../src/lib/chatStreamProtocol';
 import { EndpointPolicyError } from '../../src/lib/server/endpointPolicy';
 import {
@@ -509,7 +510,6 @@ describe('server streaming', () => {
    * 拿到一个空白气泡 —— 没内容、没报错，看不出发生了什么。
    */
   it('reports an upstream timeout as 504, not as a silent empty response', async () => {
-    jest.useFakeTimers();
     global.fetch = jest.fn(
       (_url: any, init: any) =>
         new Promise((_resolve, reject) => {
@@ -522,17 +522,12 @@ describe('server streaming', () => {
     ) as any;
 
     const res = createFakeRes();
-    try {
-      const pending = streamAI(res as any, [{ role: 'user', content: 'hi' }], {
-        openAI: { apiKey: 'k', model: 'gpt-4.1' },
-        selectedProvider: 'openai',
-      });
-      jest.advanceTimersByTime(130_000);
-      await pending;
-    } finally {
-      // 不放 finally 的话，这个用例一失败，后面所有量时间的用例都会跟着挂
-      jest.useRealTimers();
-    }
+    const pending = streamAI(res as any, [{ role: 'user', content: 'hi' }], {
+      openAI: { apiKey: 'k', model: 'gpt-4.1' },
+      selectedProvider: 'openai',
+    });
+    jest.advanceTimersByTime(130_000);
+    await pending;
 
     expect(res.statusCode).toBe(504);
     expect((res.jsonBody as any).error).toMatch(/No response from https:\/\/api\.openai\.com/);
@@ -706,13 +701,15 @@ describe('server streaming', () => {
     global.fetch = jest.fn().mockResolvedValue(timedStreamResponse(chunks, step)) as any;
 
     const res = createTimingRes();
-    await streamAI(res as any, [{ role: 'user', content: 'hi' }], {
+    await advanceUntilSettled(streamAI(res as any, [{ role: 'user', content: 'hi' }], {
       openAI: { apiKey: 'k', model: 'gpt-4.1' },
       selectedProvider: 'openai',
-    });
+    }));
 
     const times = deltaTimes(res);
     expect(times).toHaveLength(5);
+    // 假时钟下每块恰好在上游吐出它的那一刻写出
+    expect(times).toEqual([1, 2, 3, 4, 5].map((n) => n * step));
 
     // 第一块远早于最后一块：这正是「真流式」和「攒完再吐」的分界
     expect(times[0]).toBeLessThan(step * 2.5);
@@ -732,16 +729,15 @@ describe('server streaming', () => {
     global.fetch = jest.fn().mockResolvedValue(timedStreamResponse(chunks, step)) as any;
 
     const res = createTimingRes();
-    await streamStructured(res as any, [{ role: 'user', content: 'hi' }], {
+    await advanceUntilSettled(streamStructured(res as any, [{ role: 'user', content: 'hi' }], {
       openAI: { apiKey: 'k', model: 'gpt-4.1' },
       selectedProvider: 'openai',
     }, {
       onComplete: (raw) => ({ parsed: JSON.parse(raw) }),
-    });
+    }));
 
     const times = deltaTimes(res);
-    expect(times).toHaveLength(3);
-    expect(times[0]).toBeLessThan(step * 2.5);
+    expect(times).toEqual([1, 2, 3].map((n) => n * step));
 
     const events = collectEvents(res);
     expect(events.find((event) => event.type === 'result')).toEqual({

@@ -105,6 +105,8 @@ describe('problem drafts', () => {
   it('evicts the oldest drafts instead of growing without bound', () => {
     for (let index = 0; index < 210; index += 1) {
       saveDraft(`problem-${index}`, 'javascript', `code ${index}`);
+      // 按写入时间淘汰：每次写之间让假时钟走 1ms
+      jest.advanceTimersByTime(1);
     }
 
     const stored = JSON.parse(

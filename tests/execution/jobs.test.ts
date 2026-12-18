@@ -167,10 +167,14 @@ describe('runProblemJob: trace', () => {
   });
 
   it('emits partial traces while a long run keeps going', async () => {
+    // 这段代码每转 100 圈让假时钟走 50ms，一共走 1 秒：轨迹的节流按假时间算
+    (globalThis as any).__advanceFakeTime = (ms: number) => jest.advanceTimersByTime(ms);
     const code = `module.exports = function spin(n) {
       let total = 0;
-      const until = Date.now() + 700;
-      while (Date.now() < until) { total += 1; }
+      for (let i = 1; i <= 2000; i++) {
+        total += 1;
+        if (i % 100 === 0) globalThis.__advanceFakeTime(50);
+      }
       return n;
     };`;
     const partials: number[] = [];
@@ -181,6 +185,7 @@ describe('runProblemJob: trace', () => {
         if (event.type === 'partial') partials.push(event.trace.steps.length);
       }
     );
+    delete (globalThis as any).__advanceFakeTime;
     expect(partials.length).toBeGreaterThan(0);
     expect(partials[0]).toBeGreaterThan(0);
   });

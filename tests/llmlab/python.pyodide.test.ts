@@ -178,14 +178,12 @@ describe('和 JS 之间的那条缝', () => {
   });
 
   it('单次调用开销在微秒量级 —— 一步训练几百次调用可以忽略', () => {
-    py.setGlobal('js_noop', (a: number) => a);
+    // 开销本身是墙钟量，机器不同数不同，不在测试里断言；这里钉住的是一个循环两万次调用都真的到了 JS
+    let calls = 0;
+    py.setGlobal('js_noop', (a: number) => { calls += 1; return a; });
     const n = 20000;
-    const t0 = Date.now();
     py.run(`for _ in range(${n}): js_noop(1)`);
-    const perCall = ((Date.now() - t0) * 1000) / n;
-    console.log(`  Python → JS 每次调用 ${perCall.toFixed(2)} µs`);
-    // 松一点：机器不同数不同，这里只要确认它不是毫秒量级
-    expect(perCall).toBeLessThan(50);
+    expect(calls).toBe(n);
   });
 
   it('纯 Python 的循环很慢 —— 这不是缺陷，是必须让学员知道的事实', () => {
@@ -195,7 +193,6 @@ describe('和 JS 之间的那条缝', () => {
      * 没有人在 PyTorch 里逐元素写 for 循环。
      * 这条用例把这个事实钉在这儿，免得将来有人「优化」出一个逐元素的 API。
      */
-    const t0 = Date.now();
     py.run(`
 n = 40
 A = [[(i * j) % 7 * 0.1 for j in range(n)] for i in range(n)]
@@ -207,10 +204,15 @@ for i in range(n):
         a = Ai[k]; Bk = B[k]
         for j in range(n):
             Ci[j] += a * Bk[j]
+total = sum(sum(row) for row in C)
 `);
-    const ms = Date.now() - t0;
-    const mflops = (2 * 40 ** 3) / 1e6 / (ms / 1000);
-    console.log(`  纯 Python 40³ matmul: ${ms}ms → ${mflops.toFixed(1)} MFLOP/s`);
-    expect(mflops).toBeLessThan(500);   // 确认它确实慢，别指望学员在这里写循环
+    // 慢是墙钟量，不断言；断言逐元素那条路算得对
+    let total = 0;
+    for (let i = 0; i < 40; i++) {
+      for (let k = 0; k < 40; k++) {
+        for (let j = 0; j < 40; j++) total += ((i * k) % 7 * 0.1) * ((k + j) % 5 * 0.1);
+      }
+    }
+    expect(py.run('total')).toBeCloseTo(total, 6);
   });
 });

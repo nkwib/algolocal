@@ -35,7 +35,13 @@ for (const tier of TIERS) {
 
 // Add any custom config to be passed to Jest
 const customJestConfig = {
-  setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
+  setupFilesAfterEnv: ['<rootDir>/tests/harness/virtualTime.js', '<rootDir>/jest.setup.js'],
+  // 定时器一律是假的，时间怎么走见 tests/harness/virtualTime.js。
+  // 微任务和 setImmediate 不是定时器，留给 Node 自己（流、Worker 消息都靠它们）
+  fakeTimers: {
+    enableGlobally: true,
+    doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate'],
+  },
   testEnvironment: 'node',
   testMatch: TIERS.includes('fast')
     ? ['<rootDir>/tests/**/*.test.js', '<rootDir>/tests/**/*.test.ts']

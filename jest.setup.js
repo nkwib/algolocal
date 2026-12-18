@@ -17,9 +17,6 @@ global.console = {
 
 // Global test utilities
 global.testUtils = {
-  // Delay utility for async tests
-  delay: (ms) => new Promise(resolve => setTimeout(resolve, ms)),
-  
   // Common API response structure validation
   validateAPIResponse: (response) => {
     expect(response).toHaveProperty('status');

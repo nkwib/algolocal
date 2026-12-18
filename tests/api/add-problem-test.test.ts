@@ -6,13 +6,27 @@ import os from 'os';
 import path from 'path';
 import handler from '../../pages/api/add-problem-test';
 
-// 真实超时是 3 秒。挂死用例要证明的是「超时变成 422」，不必真等满 3 秒
-let mockReferenceTimeoutMs: number | undefined;
+import { REFERENCE_TIMEOUT_MS } from '../../src/lib/server/referenceSandbox';
+
+// 记下接口怎么建沙箱、每次让它跑哪个输入；超时本身用假时间推进，不真等
+const mockSandboxTimeouts: Array<number | undefined> = [];
+let mockOnExecute: ((input: string) => void) | undefined;
 jest.mock('../../src/lib/server/referenceSandbox', () => {
   const actual = jest.requireActual('../../src/lib/server/referenceSandbox');
   return {
     ...actual,
-    createReferenceSandbox: (timeoutMs?: number) => actual.createReferenceSandbox(timeoutMs ?? mockReferenceTimeoutMs),
+    createReferenceSandbox: (timeoutMs?: number) => {
+      mockSandboxTimeouts.push(timeoutMs);
+      const sandbox = actual.createReferenceSandbox(timeoutMs);
+      return {
+        ...sandbox,
+        execute: (source: string, input: string, options: unknown) => {
+          const pending = sandbox.execute(source, input, options);
+          mockOnExecute?.(input);
+          return pending;
+        },
+      };
+    },
   };
 });
 
@@ -67,7 +81,8 @@ beforeEach(() => {
 
 afterEach(() => {
   fs.rmSync(lib.root, { recursive: true, force: true });
-  mockReferenceTimeoutMs = undefined;
+  mockSandboxTimeouts.length = 0;
+  mockOnExecute = undefined;
 });
 
 afterAll(() => {
@@ -156,14 +171,24 @@ module.exports = twoSum;`;
     }
     const snap = lib.snapshot();
 
-    // 先要在现有用例上跑通（含起线程），留够余量；只有挂死的那次会等满
-    mockReferenceTimeoutMs = 1000;
-    const started = Date.now();
-    const res = await call({ problemId: 'two-sum', input: '[1,2], 424242' });
+    // 现有用例先在线程里真跑；轮到挂死的输入时，它的超时定时器已经挂上，再推进假时间
+    const hangingRunStarted = new Promise<void>((resolve) => {
+      mockOnExecute = (input) => { if (input.includes('424242')) resolve(); };
+    });
+    let settled = false;
+    const pending = call({ problemId: 'two-sum', input: '[1,2], 424242' }).finally(() => { settled = true; });
+    await hangingRunStarted;
+
+    // 接口用的是默认超时，而默认值就是 3 秒
+    expect(mockSandboxTimeouts).toEqual([undefined]);
+    expect(REFERENCE_TIMEOUT_MS).toBe(3000);
+    await jest.advanceTimersByTimeAsync(REFERENCE_TIMEOUT_MS - 1);
+    expect(settled).toBe(false);
+    await jest.advanceTimersByTimeAsync(1);
+    const res = await pending;
 
     expect(res.statusCode).toBe(422);
     expect(res.jsonBody.reason).toBe('reference-error');
-    expect(Date.now() - started).toBeLessThan(10_000);
     expect(lib.snapshot()).toEqual(snap);
   });
 

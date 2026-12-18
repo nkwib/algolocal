@@ -66,6 +66,7 @@ describe('虚拟时钟', () => {
 
   it('时间按定时器推进，不消耗真实时间', async () => {
     const kernel = createKernel();
+    // Date 是 jest 的假时钟：测试不推进它就一毫秒都不走
     const wallStart = Date.now();
     kernel.spawn('sleeper', async () => {
       await kernel.sleep(60_000);
@@ -73,8 +74,8 @@ describe('虚拟时钟', () => {
     });
     await kernel.settle();
     expect(kernel.now()).toBe(120_000);
-    // 两分钟虚拟时间，真实世界里应当是一瞬
-    expect(Date.now() - wallStart).toBeLessThan(2000);
+    // 两分钟虚拟时间，墙上时间一点没动
+    expect(Date.now()).toBe(wallStart);
   });
 
   /**

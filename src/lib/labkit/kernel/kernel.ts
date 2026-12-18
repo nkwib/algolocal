@@ -35,19 +35,6 @@ function flushMicrotasks(): Promise<void> {
   return new Promise((resolve) => realSetTimeout(resolve, 0));
 }
 
-/**
- * 推进一步之后用 setImmediate 让出：Node 把 setTimeout(0) 钳到 1ms，
- * 一次 settle 走几千步就是几秒纯等待。空转判死锁时仍走 setTimeout，等外部事件的耐心不变；
- * 没有 setImmediate 的环境（浏览器）照旧走 setTimeout。
- */
-const realSetImmediate: typeof setImmediate | null =
-  typeof setImmediate === 'function' ? setImmediate.bind(null) : null;
-
-function yieldAfterStep(): Promise<void> {
-  if (!realSetImmediate) return flushMicrotasks();
-  return new Promise((resolve) => { realSetImmediate(() => resolve()); });
-}
-
 export class DeadlockError extends Error {
   pending: string[];
   constructor(message: string, pending: string[]) {
@@ -191,7 +178,7 @@ export class Kernel {
     let idleDrains = 0;
 
     while (true) {
-      await (idleDrains === 0 ? yieldAfterStep() : flushMicrotasks());
+      await flushMicrotasks();
 
       const timerFailure = this.clock.takeFailure();
       if (timerFailure) throw timerFailure.error;
@@ -244,14 +231,14 @@ export class Kernel {
       const next = this.clock.peekNextTime();
       if (next === null || next > target) break;
       this.clock.advanceTo(next);
-      await yieldAfterStep();
+      await flushMicrotasks();
       const timerFailure = this.clock.takeFailure();
       if (timerFailure) throw timerFailure.error;
       this.throwTaskFailure();
     }
     this.clock.advanceTo(target);
     // 让这一刻被唤醒的微任务链跑完，但不驱动未来的定时器
-    await yieldAfterStep();
+    await flushMicrotasks();
     const trailing = this.clock.takeFailure();
     if (trailing) throw trailing.error;
     this.throwTaskFailure();

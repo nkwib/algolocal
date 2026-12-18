@@ -64,11 +64,7 @@ function completeRemediationCleanly() {
 
 beforeEach(() => {
   installFakeStorage();
-  jest.useFakeTimers({ now: new Date('2026-12-17T08:00:00.000Z') });
-});
-
-afterEach(() => {
-  jest.useRealTimers();
+  jest.setSystemTime(new Date('2026-12-17T08:00:00.000Z'));
 });
 
 describe('remediation then stretch through the real store', () => {

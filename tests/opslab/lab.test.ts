@@ -4,6 +4,7 @@
  * 这一层要保证的是：判定读的世界就是学员操作的那个世界，
  * 拓扑与变更流是同一份状态的投影，隐藏用例跑出来的报告结构和代码关卡一致。
  */
+import { advanceUntilSettled } from '../harness/time';
 import ts from 'typescript';
 import {
   createOpsWorld, runOpsStage, buildTopology, snapshotVersions, diffVersions, currentNamespaceOf,
@@ -195,11 +196,11 @@ it('应该有 3 个 Pod', () => { expect(list('Pod').length).toBe(3); });`,
 
   it('spec 自己写死循环也要能停下来，不能把页面卡死', async () => {
     const world = await createOpsWorld({ world: WORLD });
-    const report = await run(
+    const report = await advanceUntilSettled(run(
       world,
       [{ path: 'x.spec.ts', content: `it('卡住', async () => { await new Promise(() => {}); });` }],
       150
-    );
+    ));
     expect(report.status).toBe('failed');
     expect(report.cases[0].error).toMatch(/用例超时/);
   });

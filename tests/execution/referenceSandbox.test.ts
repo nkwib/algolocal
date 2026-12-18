@@ -1,7 +1,7 @@
 /**
  * 服务端的参考解法沙箱：worker_threads 里跑，超时就掐掉线程，下一次换新线程。
  */
-import { createReferenceSandbox } from '../../src/lib/server/referenceSandbox';
+import { createReferenceSandbox, REFERENCE_TIMEOUT_MS } from '../../src/lib/server/referenceSandbox';
 
 const add = 'module.exports = function add(a, b) { return a + b; };';
 const reverse = `module.exports = function reverse(head) {
@@ -26,10 +26,16 @@ describe('createReferenceSandbox', () => {
   });
 
   it('times out a hanging reference and keeps working afterwards', async () => {
-    const sandbox = createReferenceSandbox(300);
+    const sandbox = createReferenceSandbox();
     try {
-      const hang = await sandbox.execute('module.exports = () => { while (true) {} };', '1', { strict: true, isLinkedList: false });
-      expect(hang.error).toMatch(/timed out/);
+      let settled = false;
+      const pending = sandbox.execute('module.exports = () => { while (true) {} };', '1', { strict: true, isLinkedList: false })
+        .finally(() => { settled = true; });
+      await jest.advanceTimersByTimeAsync(REFERENCE_TIMEOUT_MS - 1);
+      expect(settled).toBe(false);
+      await jest.advanceTimersByTimeAsync(1);
+      const hang = await pending;
+      expect(hang.error).toMatch(/timed out after 3s/);
       await expect(sandbox.execute(add, '1, 1', { strict: true, isLinkedList: false })).resolves.toEqual({ result: 2, error: null });
     } finally {
       sandbox.dispose();

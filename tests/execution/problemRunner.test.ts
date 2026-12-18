@@ -75,12 +75,8 @@ function track<T>(promise: Promise<T>) {
   return state;
 }
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
 afterEach(() => {
-  jest.useRealTimers();
+  jest.clearAllTimers();
 });
 
 describe('createProblemRunner', () => {

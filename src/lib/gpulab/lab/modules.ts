@@ -109,8 +109,46 @@ export class GpuLabError extends Error {
   }
 }
 
+/**
+ * `buildAndRun` 的结果只取决于下面这些东西：源文件内容、终端里敲过的命令、
+ * 编出来的产物、最近一次运行、设备的分配与 launch 计数。全都没变时，
+ * 再编再跑一遍得到的世界一模一样，所以直接复用上一次的结果。
+ */
+function sourceKey(world: GpuWorld): unknown[] {
+  const { vfs } = world.machine;
+  const cwd = world.machine.cwd;
+  const sources = (world.spec.bench?.sources ?? []).map((source) => {
+    const path = source.startsWith('/') ? source : `${cwd.replace(/\/$/, '')}/${source}`;
+    return vfs.isFile(path) ? vfs.readFile(path) : null;
+  });
+  return [cwd, ...sources];
+}
+
+function stateKey(world: GpuWorld, binary: string): unknown[] {
+  const devices = world.cluster?.devices ?? [world.gpu];
+  return [
+    world.machine.transcript().length,
+    world.artifacts.get(binary),
+    world.lastRun,
+    ...devices.flatMap((device) => [device.usedBytes, device.snapshotCounters().kernelLaunches]),
+  ];
+}
+
+function sameKey(a: unknown[], b: unknown[]): boolean {
+  return a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
+}
+
+interface BuildAndRunCache {
+  sources: unknown[];
+  /** 跑完才知道；还在跑的时候是 null */
+  state: unknown[] | null;
+  /** 失败原因，成功是 null */
+  failure: Promise<string | null>;
+}
+
 export function createGpuLabApi(world: GpuWorld): GpuLabApi {
   const binary = '/root/bench';
+  let cache: BuildAndRunCache | null = null;
 
   const build = async (): Promise<ShellResult> => {
     const sources = world.spec.bench?.sources ?? [];
@@ -118,23 +156,39 @@ export function createGpuLabApi(world: GpuWorld): GpuLabApi {
     return world.run(`nvcc -o bench ${sources.join(' ')}`);
   };
 
+  const buildAndRunOnce = async (): Promise<string | null> => {
+    const compiled = await build();
+    if (compiled.code !== 0) return `编译没通过：\n${compiled.stderr.trim()}`;
+    const ran = await runBench(world, binary);
+    if (ran.code !== 0) return `跑挂了：\n${ran.stderr.trim()}`;
+    return null;
+  };
+
+  const isFresh = (entry: BuildAndRunCache): boolean =>
+    sameKey(entry.sources, sourceKey(world))
+    && (entry.state === null || sameKey(entry.state, stateKey(world, binary)));
+
   return {
-    sh: (command) => world.run(command),
-    build,
-    run: () => runBench(world, binary),
+    sh: (command) => { cache = null; return world.run(command); },
+    build: () => { cache = null; return build(); },
+    run: () => { cache = null; return runBench(world, binary); },
 
     async buildAndRun() {
-      const compiled = await build();
-      if (compiled.code !== 0) {
-        throw new GpuLabError(`编译没通过：\n${compiled.stderr.trim()}`);
+      if (!cache || !isFresh(cache)) {
+        const entry: BuildAndRunCache = { sources: sourceKey(world), state: null, failure: Promise.resolve(null) };
+        entry.failure = buildAndRunOnce().then(
+          (failure) => { entry.state = stateKey(world, binary); return failure; },
+          (error) => { if (cache === entry) cache = null; throw error; }
+        );
+        cache = entry;
       }
-      const ran = await runBench(world, binary);
-      if (ran.code !== 0) {
-        throw new GpuLabError(`跑挂了：\n${ran.stderr.trim()}`);
-      }
+      const failure = await cache.failure;
+      // 每个调用方拿到自己的错误对象，和不缓存时一样
+      if (failure !== null) throw new GpuLabError(failure);
     },
 
     racecheck: async () => {
+      cache = null;
       await runBench(world, binary, { racecheck: true });
       return world.gpu.sanitizerReport();
     },

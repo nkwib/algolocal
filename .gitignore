@@ -22,3 +22,4 @@ public/opslab/wasm_exec.js
 # 注意**不要**顺手写成 public/llmlab/*：算子核 llmlab-kernels.wasm 是入库的。
 public/llmlab/pyodide/
 public/vendor/
+.jest-cache/

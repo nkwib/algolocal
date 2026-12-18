@@ -4,7 +4,7 @@ One directory per area of the app. These have their own scripts:
 
 | Suite | Command | What it covers |
 | --- | --- | --- |
-| `tests/engineering` | `npm run test:engineering` | Virtual clock, lab sandbox, module runtime, spec framework, metric gates, scoring, and every preset project stage in both languages |
+| `tests/engineering` | `npm run test:engineering` | Virtual clock, lab sandbox, module runtime, spec framework, metric gates, scoring, and every preset project stage in both languages (`presets*.test.ts`) |
 | `tests/ai` | `npm run test:ai` | Provider selection and model capabilities, the SSE streaming protocol, JSON extraction from model replies |
 | `tests/editor` | `npm run test:editor` | Per-problem, per-language draft persistence |
 | `tests/api` | `npm run test:api` | Problem data integrity, every reference solution against its own tests, the problem library and the add-test endpoint |
@@ -22,23 +22,38 @@ The rest are regressions, each tied to a bug that shipped: counters that read as
 ## Running them
 
 ```bash
-npm test                           # fast tier, a few seconds
-npm run test:full                  # all tiers, about 90 s
-npm run test:full -- tests/llmlab  # one area across all tiers
+npm test                           # fast project, about 5 s
+npm run test:full                  # every project, about 75 s
+npm run test:full -- tests/llmlab  # one area across all projects
+npm test -- tests/opslab/helm.slow.test.ts  # a path picks files from any project
 ```
 
-Each file belongs to a tier by its suffix (see `jest.config.js`):
+Each file belongs to a jest project by its suffix (see `jest.config.js`). One jest process runs all three:
 
-| Suffix | Tier | What lives there |
+| Suffix | Project | What lives there |
 | --- | --- | --- |
-| `.test.ts`, `.test.js` | fast | Everything else. `npm test` runs only this tier |
-| `.slow.test.ts` | slow | Stage sweeps and the tests against the real kubectl/helm build |
-| `.pyodide.test.ts` | pyodide | Suites that start Pyodide. They need `--experimental-vm-modules`, which breaks the opslab suites, so they get their own jest pass |
-| `.serial.test.ts` | serial | Wall-clock throughput budgets. Under parallel load they measure half speed, so they run last, one file at a time |
+| `.test.ts`, `.test.js` | fast | Everything else. `npm test` runs only this project, and fails a file that takes over 3 s |
+| `.slow.test.ts` | slow | Files that take seconds each: stage sweeps, the real kubectl/helm build, long training runs |
+| `.pyodide.test.ts` | pyodide | Suites that start a full Pyodide session for lab work |
 
-`test:full` runs fast and slow together, then pyodide, then serial. Plain `npx jest <path>` runs the fast tier; set `TEST_TIER=fast,slow` to include slow files. The stage sweeps live in `stages.shared.ts` and run as `stages-<k>` part files so jest workers take them in parallel; adding a part file splits them further (see `tests/stageParts.ts`).
+`scripts/test-runner.js` is the entry point for every script: it copies the lab assets, turns on `--experimental-vm-modules` (Pyodide and cel-js load as native ESM) and selects the fast project unless you pass `--full` or a path. A filter that matches nothing fails the run.
 
-Jest runs in the Node environment with a 30 second timeout, on half the CPU cores. `jest.setup.js` extends the timeout further and quiets console output.
+The stage sweeps live in `stages.shared.ts` and run as `stages-<k>` part files so workers take them in parallel. Stages are packed onto parts by the measured times in `tests/stageWeights.json` (see `tests/stageParts.js`); after a stage gets much slower or faster, regenerate it:
+
+```bash
+npm run test:full -- --json --outputFile=/tmp/full.json
+node scripts/stage-weights.js /tmp/full.json
+```
+
+`tests/harness/sequencer.js` starts the longest files first, using the same table when jest has no cached times. Checks that only read `projects/projects.json` live in each lab's `stages.test.ts`, in the fast project.
+
+### Time is fake
+
+Every test runs on jest's fake timers. `tests/harness/virtualTime.js` runs timers that are already due (a `setTimeout(fn, 0)` yield) one per macrotask, so product code takes its browser path, but fake time never moves on its own. A test that needs time to pass advances it: `jest.advanceTimersByTime`, or `advanceUntilSettled(promise)` from `tests/harness/time.ts` for a promise that waits on timers. Files that run the opslab Go CLI call `autoAdvanceFakeTime()`, because the Go runtime sleeps on `setTimeout`.
+
+So no test waits on a real timer or reads the wall clock, and `tests/harness/fake-time-guard.test.ts` keeps it that way: assert on counts, virtual time or work done, not on milliseconds.
+
+Jest runs in the Node environment with a 30 second timeout, on two thirds of the CPU cores. `jest.setup.js` extends the timeout further and quiets console output.
 
 ## Adding a test
 

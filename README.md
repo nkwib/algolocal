@@ -174,7 +174,7 @@ Configuration and problem management:
 | `npm run dev` | Development server |
 | `npm run build` | Production build |
 | `npm test` | Fast tests in parallel, a few seconds; skips the lab stage sweeps and the Pyodide suites |
-| `npm run test:full` | All tests, including every lab stage against its reference and starter code (about 90 s) |
+| `npm run test:full` | All tests, including every lab stage against its reference and starter code (about 75 s) |
 | `npm run test:engineering` | Engineering runtime and preset project tests |
 | `npm run test:ai` | Provider, streaming and JSON extraction tests |
 | `npm run test:editor` | Draft persistence tests |

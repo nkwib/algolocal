@@ -174,7 +174,7 @@ Configuración y gestión de problemas:
 | `npm run dev` | Servidor de desarrollo |
 | `npm run build` | Compilación de producción |
 | `npm test` | Pruebas rápidas en paralelo, unos segundos; omite el barrido de etapas de los laboratorios y las suites de Pyodide |
-| `npm run test:full` | Todas las pruebas, incluida cada etapa contra su solución de referencia y su código inicial (unos 90 s) |
+| `npm run test:full` | Todas las pruebas, incluida cada etapa contra su solución de referencia y su código inicial (unos 75 s) |
 | `npm run test:engineering` | Pruebas del runtime de ingeniería y de los proyectos incluidos |
 | `npm run test:ai` | Pruebas de proveedor, streaming y extracción de JSON |
 | `npm run test:editor` | Pruebas de persistencia de borradores |

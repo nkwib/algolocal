@@ -141,6 +141,19 @@ function flushMicrotasks(): Promise<void> {
   return new Promise((resolve) => realSetTimeout(resolve, 0));
 }
 
+/**
+ * 推进一步之后用 setImmediate 让出：Node 把 setTimeout(0) 钳到 1ms，
+ * 一次驱动走几千步就是几秒纯等待。空转判死锁时仍走 setTimeout，等外部事件的耐心不变；
+ * 没有 setImmediate 的环境（浏览器）照旧走 setTimeout。
+ */
+const realSetImmediate: typeof setImmediate | null =
+  typeof setImmediate === 'function' ? setImmediate.bind(null) : null;
+
+function yieldAfterStep(): Promise<void> {
+  if (!realSetImmediate) return flushMicrotasks();
+  return new Promise((resolve) => { realSetImmediate(() => resolve()); });
+}
+
 export interface DriveOptions {
   /** 真实墙钟上限，防止用户代码写出爆炸性的异步循环 */
   maxWallClockMs?: number;
@@ -183,7 +196,7 @@ export async function driveVirtualClock<T>(
   let idleDrains = 0;
 
   while (!settled) {
-    await flushMicrotasks();
+    await (idleDrains === 0 ? yieldAfterStep() : flushMicrotasks());
 
     // 定时器回调里抛出的异常在这里变成用例的失败，而不是全局未捕获异常
     const timerFailure = clock.takeFailure();

@@ -17,3 +17,12 @@ export async function advanceUntilSettled<T>(promise: Promise<T>): Promise<T> {
   await watched;
   return promise;
 }
+
+/**
+ * Let fake time jump to the next timer whenever nothing is due, for the rest of this
+ * test file. For tests that run the opslab Go CLI, whose runtime sleeps on setTimeout.
+ * See tests/harness/virtualTime.js.
+ */
+export function autoAdvanceFakeTime(): void {
+  (require('./virtualTime') as { autoAdvanceFakeTime(on?: boolean): void }).autoAdvanceFakeTime(true);
+}

@@ -23,12 +23,16 @@ import { createVfs } from '../../src/lib/labkit/machine';
 import type { ExecRequest } from '../../src/lib/opslab/apiserver';
 import { CliRuntime, createCliRuntime, defaultKubeconfig, renderKubeconfig } from '../../src/lib/opslab/wasm';
 import { createOpsWorld } from '../../src/lib/opslab/lab';
+import { autoAdvanceFakeTime } from '../harness/time';
 
 const WASM_PATH = path.join(__dirname, '../../public/opslab/opslab-cli.wasm');
 const WASM_EXEC = path.join(__dirname, '../../public/opslab/wasm_exec.js');
 const HAS_ARTIFACT = fs.existsSync(WASM_PATH) && fs.existsSync(WASM_EXEC);
 
 const describeIfBuilt = HAS_ARTIFACT ? describe : describe.skip;
+
+// Go 的运行时靠 setTimeout 睡觉：这个文件里假时间在没有到期定时器时自己往前跳
+autoAdvanceFakeTime();
 
 const PODS: ResourceDefinition = {
   group: '', version: 'v1', resource: 'pods', singular: 'pod', kind: 'Pod',

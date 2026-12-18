@@ -74,6 +74,10 @@ async function build(spec: OpsWorldSpec) {
   return world;
 }
 
+// 大集群建一次要好几秒，而用到它的用例只读快照、不改世界，所以整个文件共用一个
+let bigCluster: ReturnType<typeof build> | undefined;
+const buildBigCluster = () => (bigCluster ??= build(bigWorld(12, 10)));
+
 const command = (text: string, code: number, out: string): CommandRecord => ({
   command: text, cwd: '/root', at: 0, code, stdout: out, stderr: code === 0 ? '' : out,
 });
@@ -92,7 +96,7 @@ describe('集群快照', () => {
   });
 
   it('各项都有上限', async () => {
-    const world = await build(bigWorld(12, 10));
+    const world = await buildBigCluster();
     const history = Array.from({ length: 30 }, (_, i) => command(`kubectl get pods # ${i}`, 0, 'x'.repeat(5000)));
     const snapshot = buildOpsSnapshot(world, { namespace: 'team-0', history });
 
@@ -113,7 +117,7 @@ describe('集群快照', () => {
    * 1mb —— 就算将来有人把 sizeLimit 改回默认值，功能也不该挂。
    */
   it('大集群下请求体远低于 1mb', async () => {
-    const world = await build(bigWorld(12, 10));
+    const world = await buildBigCluster();
     const history = Array.from({ length: 40 }, (_, i) =>
       command(`kubectl describe pod pod-${i}`, i % 3 === 0 ? 1 : 0, 'z'.repeat(20000)));
     const files: Record<string, string> = {};
@@ -242,7 +246,7 @@ describe('复盘的上下文', () => {
   });
 
   it('复盘的请求体同样远低于 1mb', async () => {
-    const world = await build(bigWorld(12, 10));
+    const world = await buildBigCluster();
     const history = Array.from({ length: 200 }, (_, i) =>
       command(`kubectl describe pod pod-${i}`, i % 3 === 0 ? 1 : 0, 'z'.repeat(20000)));
     const files: Record<string, string> = {};
@@ -328,7 +332,7 @@ describe('快照不能把不健康的说成健康的', () => {
   });
 
   it('被砍掉的异常对象单独报，不混进「省略的健康对象」', async () => {
-    const world = await build(bigWorld(12, 10));
+    const world = await buildBigCluster();
     const snapshot = buildOpsSnapshot(world, { namespace: 'team-0' });
     expect(snapshot.omitted.problems).toBeGreaterThan(0);
 

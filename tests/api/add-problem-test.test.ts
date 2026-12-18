@@ -6,16 +6,27 @@ import os from 'os';
 import path from 'path';
 import handler from '../../pages/api/add-problem-test';
 
+// 真实超时是 3 秒。挂死用例要证明的是「超时变成 422」，不必真等满 3 秒
+let mockReferenceTimeoutMs: number | undefined;
+jest.mock('../../src/lib/server/referenceSandbox', () => {
+  const actual = jest.requireActual('../../src/lib/server/referenceSandbox');
+  return {
+    ...actual,
+    createReferenceSandbox: (timeoutMs?: number) => actual.createReferenceSandbox(timeoutMs ?? mockReferenceTimeoutMs),
+  };
+});
+
 const REPO = path.join(__dirname, '..', '..');
 
-function makeTempLibrary(): { root: string; files: string[]; snapshot: () => Buffer[] } {
+function makeTempLibrary(): { root: string; files: string[]; snapshot: () => string[] } {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'add-test-'));
   const files = [path.join(root, 'public', 'problems.json'), path.join(root, 'problems', 'problems.json')];
   for (const [i, rel] of [path.join('public', 'problems.json'), path.join('problems', 'problems.json')].entries()) {
     fs.mkdirSync(path.dirname(files[i]), { recursive: true });
     fs.copyFileSync(path.join(REPO, rel), files[i]);
   }
-  return { root, files, snapshot: () => files.map((f) => fs.readFileSync(f)) };
+  // 比字符串而不是 Buffer：toEqual 对 Buffer 逐字节递归，比一次这两个文件就是几百毫秒
+  return { root, files, snapshot: () => files.map((f) => fs.readFileSync(f, 'utf8')) };
 }
 
 function createFakeRes() {
@@ -56,6 +67,7 @@ beforeEach(() => {
 
 afterEach(() => {
   fs.rmSync(lib.root, { recursive: true, force: true });
+  mockReferenceTimeoutMs = undefined;
 });
 
 afterAll(() => {
@@ -73,7 +85,7 @@ describe('POST /api/add-problem-test', () => {
     expect(res.jsonBody.test).toEqual(added);
     expect(res.jsonBody.tests).toEqual([...before, added]);
     for (const file of lib.files) expect(testsOf(file, 'two-sum')).toEqual([...before, added]);
-    expect(fs.readFileSync(lib.files[0])).toEqual(fs.readFileSync(lib.files[1]));
+    expect(fs.readFileSync(lib.files[0]).equals(fs.readFileSync(lib.files[1]))).toBe(true);
     expect(fs.readFileSync(lib.files[0], 'utf8').endsWith(']\n')).toBe(true);
 
     // 追加后 tests 的哈希变了，参考解法重新自检，仍然可信，可以继续加
@@ -144,6 +156,8 @@ module.exports = twoSum;`;
     }
     const snap = lib.snapshot();
 
+    // 先要在现有用例上跑通（含起线程），留够余量；只有挂死的那次会等满
+    mockReferenceTimeoutMs = 1000;
     const started = Date.now();
     const res = await call({ problemId: 'two-sum', input: '[1,2], 424242' });
 

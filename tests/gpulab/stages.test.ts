@@ -75,6 +75,17 @@ async function attempt(project: EngineeringProject, stage: ProjectStage, solve: 
   });
 }
 
+// 「全绿」与「有余量」读的是同一份参考解报告，每关只跑一次参考解
+const referenceReports = new Map<ProjectStage, ReturnType<typeof attempt>>();
+function referenceReport(project: EngineeringProject, stage: ProjectStage): ReturnType<typeof attempt> {
+  let report = referenceReports.get(stage);
+  if (!report) {
+    report = attempt(project, stage, true);
+    referenceReports.set(stage, report);
+  }
+  return report;
+}
+
 describe.each(GPU_PROJECTS.map((project) => [project.id, project] as const))(
   '%s',
   (_id, project) => {
@@ -91,7 +102,7 @@ describe.each(GPU_PROJECTS.map((project) => [project.id, project] as const))(
       '第 %i 关：%s',
       (index, stage) => {
         it('参考解：用例与门槛全绿', async () => {
-          const report = await attempt(project, stage, true);
+          const report = await referenceReport(project, stage);
 
           const failures = report.cases.filter((item) => !item.passed);
           const failedGates = report.gates.filter((gate) => !gate.passed);
@@ -114,7 +125,7 @@ describe.each(GPU_PROJECTS.map((project) => [project.id, project] as const))(
         });
 
         it('参考解在门槛上有余量 —— 不是刚好卡在线上', async () => {
-          const report = await attempt(project, stage, true);
+          const report = await referenceReport(project, stage);
           for (const gate of report.gates) {
             if (!Number.isFinite(gate.actual)) continue;
             const { op, value } = gate.gate;

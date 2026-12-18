@@ -1,9 +1,10 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { ActionIcon, Badge, Group, Modal, Paper, Text, Tooltip } from '@mantine/core';
-import { IconMessageCircle, IconRobot } from '@tabler/icons-react';
+import React, { useCallback, useMemo } from 'react';
+import { Badge, Group, Paper, Text } from '@mantine/core';
+import { IconRobot } from '@tabler/icons-react';
 import { useI18n, useTranslation } from '../contexts/I18nContext';
 import { useAiConfig } from '../hooks/useAiConfig';
 import { useChatStream, StreamMessage } from '../hooks/useChatStream';
+import ChatDock from './chat/ChatDock';
 import ChatPanel from './chat/ChatPanel';
 
 interface AIChatDialogProps {
@@ -16,7 +17,7 @@ interface AIChatDialogProps {
   };
   currentCode?: string;
   codeLanguage?: string;
-  /** 对话框实际被打开时回调：drill 页面据此记录粘性辅助曝光。 */
+  /** 用户点开对话时回调（浮窗或侧栏）：drill 页面据此记录粘性辅助曝光。 */
   onOpen?: () => void;
 }
 
@@ -29,7 +30,6 @@ export default function AIChatDialog({
   const { t } = useTranslation();
   const { locale } = useI18n();
   const { config } = useAiConfig();
-  const [opened, setOpened] = useState(false);
 
   const buildBody = useCallback(
     (history: StreamMessage[], input: string) => ({
@@ -69,85 +69,50 @@ export default function AIChatDialog({
   }, [currentCode, locale]);
 
   return (
-    <>
-      <Tooltip label={t('aiChat.title')} position="left">
-        <ActionIcon
-          size={56}
-          radius="xl"
-          variant="filled"
-          color="violet"
-          onClick={() => {
-            setOpened(true);
-            onOpen?.();
-          }}
-          style={{
-            position: 'fixed',
-            bottom: 24,
-            right: 24,
-            zIndex: 1000,
-            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
-          }}
-        >
-          <IconMessageCircle size={28} />
-        </ActionIcon>
-      </Tooltip>
+    <ChatDock
+      title={t('aiChat.title')}
+      onOpen={onOpen}
+      floating={{ fabSize: 56, fabZIndex: 1000, modalSize: 'lg', bodyClassName: 'chat-modal-body-60' }}
+    >
+      <Paper p="xs" withBorder style={{ borderRadius: 0 }}>
+        <Group gap="xs">
+          <Badge
+            size="sm"
+            color={
+              problem.difficulty === 'Easy' ? 'green' : problem.difficulty === 'Medium' ? 'yellow' : 'red'
+            }
+          >
+            {problem.difficulty}
+          </Badge>
+          <Text size="sm" fw={500} lineClamp={1}>
+            {problem.title[locale as 'en' | 'zh'] || problem.title.en}
+          </Text>
+        </Group>
+      </Paper>
 
-      <Modal
-        opened={opened}
-        onClose={() => setOpened(false)}
-        keepMounted
-        title={
-          <Group gap="xs">
-            <IconRobot size={24} />
-            <Text fw={600}>{t('aiChat.title')}</Text>
-          </Group>
-        }
-        size="lg"
-        classNames={{
-          body: 'chat-modal-body-60',
-          content: 'compose-modal-content',
-        }}
-      >
-        <Paper p="xs" withBorder style={{ borderRadius: 0 }}>
-          <Group gap="xs">
-            <Badge
-              size="sm"
-              color={
-                problem.difficulty === 'Easy' ? 'green' : problem.difficulty === 'Medium' ? 'yellow' : 'red'
-              }
-            >
-              {problem.difficulty}
-            </Badge>
-            <Text size="sm" fw={500} lineClamp={1}>
-              {problem.title[locale as 'en' | 'zh'] || problem.title.en}
+      <ChatPanel
+        messages={chat.messages}
+        isStreaming={chat.isStreaming}
+        error={chat.error}
+        onSend={chat.send}
+        onStop={chat.stop}
+        onClear={chat.clear}
+        onRetry={chat.retry}
+        onDismissError={() => chat.setError(null)}
+        quickPrompts={quickPrompts}
+        placeholder={t('aiChat.inputPlaceholder')}
+        emptyState={
+          <>
+            <IconRobot size={48} opacity={0.35} />
+            <Text c="dimmed" ta="center" size="sm">
+              {t('aiChat.emptyState')}
             </Text>
-          </Group>
-        </Paper>
-
-        <ChatPanel
-          messages={chat.messages}
-          isStreaming={chat.isStreaming}
-          error={chat.error}
-          onSend={chat.send}
-          onStop={chat.stop}
-          onClear={chat.clear}
-          onRetry={chat.retry}
-          onDismissError={() => chat.setError(null)}
-          quickPrompts={quickPrompts}
-          placeholder={t('aiChat.inputPlaceholder')}
-          emptyState={
-            <>
-              <IconRobot size={48} opacity={0.35} />
-              <Text c="dimmed" ta="center" size="sm">
-                {t('aiChat.emptyState')}
-              </Text>
-              <Text size="xs" c="dimmed">
-                {t('aiChat.quickPrompts')}
-              </Text>
-            </>
-          }
-        />
-      </Modal>
-    </>
+            <Text size="xs" c="dimmed">
+              {t('aiChat.quickPrompts')}
+            </Text>
+          </>
+        }
+      />
+    </ChatDock>
   );
 }

@@ -222,7 +222,11 @@
     "stop": "Stop generating",
     "retry": "Retry",
     "send": "Send",
-    "stopped": "Stopped"
+    "stopped": "Stopped",
+    "dockSidebar": "Dock to sidebar",
+    "floatWindow": "Float window",
+    "close": "Close",
+    "resize": "Resize chat"
   },
   "tags": {
     "array": "Array",

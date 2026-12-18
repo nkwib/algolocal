@@ -1,9 +1,10 @@
-import { useCallback, useMemo, useState } from 'react';
-import { ActionIcon, Badge, Group, Modal, Text, Tooltip } from '@mantine/core';
-import { IconMessageCircle, IconRobot } from '@tabler/icons-react';
+import { useCallback, useMemo } from 'react';
+import { Badge, Text } from '@mantine/core';
+import { IconRobot } from '@tabler/icons-react';
 import { useI18n, useTranslation } from '../../contexts/I18nContext';
 import { useAiConfig } from '../../hooks/useAiConfig';
 import { useChatStream, StreamMessage } from '../../hooks/useChatStream';
+import ChatDock from '../chat/ChatDock';
 import ChatPanel from '../chat/ChatPanel';
 import type { LocalizedText, StageRunReport, WorkspaceFile } from '../../lib/engineering/types';
 
@@ -22,7 +23,6 @@ export default function EngineeringChat(props: EngineeringChatProps) {
   const { t } = useTranslation();
   const { locale } = useI18n();
   const { config } = useAiConfig();
-  const [opened, setOpened] = useState(false);
 
   // 工作区上下文每次发送都要重新取（代码会变），所以放在 body 回调里读
   const buildBody = useCallback(
@@ -71,61 +71,35 @@ export default function EngineeringChat(props: EngineeringChatProps) {
   );
 
   return (
-    <>
-      <Tooltip label={t('engineering.chat.title')} position="left">
-        <ActionIcon
-          size={52}
-          radius="xl"
-          variant="filled"
-          color="violet"
-          onClick={() => setOpened(true)}
-          style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 300, boxShadow: '0 4px 14px rgba(0,0,0,.18)' }}
-        >
-          <IconMessageCircle size={26} />
-        </ActionIcon>
-      </Tooltip>
-
-      <Modal
-        opened={opened}
-        onClose={() => setOpened(false)}
-        size="xl"
-        // 关闭时不销毁：保留会话，同时 hook 的 abort 只在真正卸载时触发
-        keepMounted
-        title={
-          <Group gap="xs">
-            <IconRobot size={20} />
-            <Text fw={600}>{t('engineering.chat.title')}</Text>
-            <Badge size="sm" variant="light">
-              {t('engineering.stage.label', { current: props.stageIndex + 1, total: props.stageCount })}
-            </Badge>
-          </Group>
+    <ChatDock
+      title={t('engineering.chat.title')}
+      headerExtra={
+        <Badge size="sm" variant="light" style={{ flexShrink: 0 }}>
+          {t('engineering.stage.label', { current: props.stageIndex + 1, total: props.stageCount })}
+        </Badge>
+      }
+      floating={{ fabSize: 52, fabZIndex: 300, modalSize: 'xl', bodyClassName: 'chat-modal-body-66' }}
+    >
+      <ChatPanel
+        messages={chat.messages}
+        isStreaming={chat.isStreaming}
+        error={chat.error}
+        onSend={chat.send}
+        onStop={chat.stop}
+        onClear={chat.clear}
+        onRetry={chat.retry}
+        onDismissError={() => chat.setError(null)}
+        quickPrompts={quickPrompts}
+        placeholder={t('engineering.chat.placeholder')}
+        emptyState={
+          <>
+            <IconRobot size={44} opacity={0.35} />
+            <Text size="sm" c="dimmed" ta="center" maw={420}>
+              {t('engineering.chat.empty')}
+            </Text>
+          </>
         }
-        classNames={{
-          body: 'chat-modal-body-66',
-          content: 'compose-modal-content',
-        }}
-      >
-        <ChatPanel
-          messages={chat.messages}
-          isStreaming={chat.isStreaming}
-          error={chat.error}
-          onSend={chat.send}
-          onStop={chat.stop}
-          onClear={chat.clear}
-          onRetry={chat.retry}
-          onDismissError={() => chat.setError(null)}
-          quickPrompts={quickPrompts}
-          placeholder={t('engineering.chat.placeholder')}
-          emptyState={
-            <>
-              <IconRobot size={44} opacity={0.35} />
-              <Text size="sm" c="dimmed" ta="center" maw={420}>
-                {t('engineering.chat.empty')}
-              </Text>
-            </>
-          }
-        />
-      </Modal>
-    </>
+      />
+    </ChatDock>
   );
 }

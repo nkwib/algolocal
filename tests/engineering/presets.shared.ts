@@ -1,6 +1,7 @@
 /**
- * presets.test.ts 与 presets-javascript.test.ts 共用：读预置题目，按语言定义「参考实现能通关、
- * 骨架过不了」那一遍。调用方要包在 describe('preset projects') 里，测试名和拆开之前一样。
+ * presets.test.ts 与 presets-<k>.test.ts 共用：读预置题目，定义「参考实现能通关、骨架过不了」那一遍。
+ * 这一遍按「项目 × 语言」分给几个分片文件（见 tests/stageParts.js），每份都在 3 秒的 fast 预算之内。
+ * 调用方要包在 describe('preset projects') 里，测试名和拆开之前一样。
  */
 import * as ts from 'typescript';
 import fs from 'fs';
@@ -11,6 +12,7 @@ import { createTranspiler } from '../../src/lib/engineering/transpile';
 import { analyzeWorkspace } from '../../src/lib/engineering/analysis';
 import { computeScoreCard } from '../../src/lib/engineering/scoring';
 import { projectView } from '../../src/lib/engineering/workspace';
+import { stagePart } from '../stageParts';
 import type { EngineeringProject, WorkspaceFile } from '../../src/lib/engineering/types';
 
 const transpile = createTranspiler(ts);
@@ -45,7 +47,15 @@ function workspaceFor(project: EngineeringProject, stageIndex: number, solved: b
   return files;
 }
 
-export function describeStageSweep(pick: (language: string) => boolean): void {
+// 内容只写一份 TS，JS 版是构建时派生的。派生出来的东西必须自己能跑通，
+// 否则学员切到 JS 就会撞上一堆不是自己写出来的失败。
+const languagesOf = (project: EngineeringProject) => ['typescript', ...Object.keys(project.variants || {})];
+const sweepUnit = (project: EngineeringProject, language: string) => `${project.id} (${language})`;
+const SWEEP_UNITS = codeProjects.flatMap((project) => languagesOf(project).map((language) => sweepUnit(project, language)));
+
+export function describeStageSweep(testFile: string): void {
+  const { owns } = stagePart(testFile, SWEEP_UNITS);
+
   /**
    * ops 形态的反向验证不在这里。
    *
@@ -54,14 +64,10 @@ export function describeStageSweep(pick: (language: string) => boolean): void {
    * 里做，那边本来就按产物在不在决定跑不跑。
    */
   codeProjects.forEach((rawProject) => {
-    // 内容只写一份 TS，JS 版是构建时派生的。派生出来的东西必须自己能跑通，
-    // 否则学员切到 JS 就会撞上一堆不是自己写出来的失败。
-    const languages = ['typescript', ...Object.keys(rawProject.variants || {})];
-
-    languages.filter(pick).forEach((language) => {
+    languagesOf(rawProject).filter((language) => owns(sweepUnit(rawProject, language))).forEach((language) => {
     const project = language === 'typescript' ? rawProject : projectView(rawProject, language as any);
 
-    describe(`${rawProject.id} (${language})`, () => {
+    describe(sweepUnit(rawProject, language), () => {
       project.stages.forEach((stage, stageIndex) => {
         it(`stage ${stageIndex + 1} (${stage.id}) is solvable by its reference implementation`, async () => {
           const report = await runStage({

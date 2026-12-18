@@ -5,7 +5,8 @@
  * 让 jest 的多个 worker 并行跑。N 就是同目录下这组文件的个数。编号必须从 1 连到 N，
  * 缺一份的话那一份里的关卡就悄悄不跑了，所以宁可让整个文件挂掉。
  *
- * 关卡（以及少数不分关卡的大用例）是分片的单位。每个单位的耗时记在 tests/stageWeights.json，
+ * 关卡（以及少数不分关卡的大用例）是分片的单位；engineering 的 presets-<k>.test.ts 用同一套，
+ * 单位是「项目 × 语言」，表里没有它们，按等重分。每个单位的耗时记在 tests/stageWeights.json，
  * 按「最长的先放，放进当前最轻的那一份」分配，让每一份跑得差不多久。表里没有的单位
  * （新加的关卡）按这一组的中位数算。表是 scripts/stage-weights.js 从一次 --json 跑出来的。
  * test-sequencer.js 也用同一张表估每一份的耗时，冷缓存时先起最慢的那几份。
@@ -15,7 +16,7 @@ const path = require('node:path');
 
 const WEIGHTS = require('./stageWeights.json');
 
-const PART_FILE = /^(.+)-(\d+)(\.\w+\.test\.ts)$/;
+const PART_FILE = /^(.+)-(\d+)((?:\.\w+)?\.test\.ts)$/;
 
 function median(values) {
   if (values.length === 0) return 1;

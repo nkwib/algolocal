@@ -1,10 +1,9 @@
 /**
- * 预置题目的回归测试：题目文案的基本约束，以及 TypeScript 版每一关参考实现能通关、
- * 骨架过不了。派生出来的 JavaScript 版那一遍在 presets-javascript.test.ts，
- * 两个文件能在两个 worker 上并行跑。
+ * 预置题目的回归测试：题目文案的基本约束。每一关参考实现能通关、骨架过不了那一遍
+ * 在 presets-<k>.test.ts，分成几份并行跑。
  */
 import { availableLanguages } from '../../src/lib/engineering/workspace';
-import { codeProjects, describeStageSweep, projects } from './presets.shared';
+import { codeProjects, projects } from './presets.shared';
 
 describe('preset projects', () => {
   it('ships at least one project', () => {
@@ -128,7 +127,5 @@ describe('preset projects', () => {
       }
     });
   });
-
-  describeStageSweep((language) => language === 'typescript');
 
 });

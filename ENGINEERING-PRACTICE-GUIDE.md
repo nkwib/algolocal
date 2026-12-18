@@ -227,7 +227,7 @@ overwrites them, and packaged desktop builds can still write them.
 | `projects/definitions/` | Preset project sources |
 | `pages/projects/` | List, workspace and generator pages |
 | `tests/engineering/runtime.test.ts` | Runtime regression tests |
-| `tests/engineering/presets.test.ts` | Every preset stage: reference passes, starter fails |
+| `tests/engineering/presets*.test.ts` | Every preset stage: reference passes, starter fails |
 
 An infinite loop in workspace code only kills the worker: the run times out after 30s, your files are
 already saved, and the page stays responsive.

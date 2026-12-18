@@ -6,81 +6,13 @@
  *
  * ops 的上下文比代码形态更容易失控（一个集群几百个对象，每个都有 YAML），
  * 所以裁剪放在客户端，而这里盯着裁剪真的生效：**大集群下请求体必须远低于上限**。
+ * 要建一个 120 套服务的大集群的那几条在 aicontext-big.test.ts。
  */
-import { createOpsWorld } from '../../src/lib/opslab/lab';
 import { buildOpsSnapshot, summarizeReport, SNAPSHOT_LIMITS } from '../../src/lib/opslab/lab';
 import { buildOpsContext, REVIEW_MAX_CHARS } from '../../src/lib/server/opsPrompt';
-import type { OpsWorldSpec, StageRunReport } from '../../src/lib/engineering/types';
+import type { StageRunReport } from '../../src/lib/engineering/types';
 import type { CommandRecord } from '../../src/lib/labkit/machine';
-
-const APP_IMAGE = 'registry.corp.internal/app:1.0';
-const BAD_IMAGE = 'registry.corp.internal/app:broken';
-
-/** 一个「大」集群：多命名空间、多工作负载，其中一部分是坏的 */
-function bigWorld(namespaceCount: number, perNamespace: number): OpsWorldSpec {
-  const namespaces = ['default', 'kube-system'];
-  for (let i = 0; i < namespaceCount; i += 1) namespaces.push(`team-${i}`);
-
-  const objects: unknown[] = [];
-  for (let i = 0; i < namespaceCount; i += 1) {
-    for (let j = 0; j < perNamespace; j += 1) {
-      const broken = j % 7 === 0;
-      const name = `svc-${j}`;
-      objects.push({
-        apiVersion: 'apps/v1', kind: 'Deployment',
-        metadata: { name, namespace: `team-${i}` },
-        spec: {
-          replicas: 2,
-          selector: { matchLabels: { app: name } },
-          template: {
-            metadata: { labels: { app: name } },
-            spec: {
-              containers: [{
-                name: 'app',
-                image: broken ? BAD_IMAGE : APP_IMAGE,
-                // 塞一堆环境变量，模拟真实 manifest 的体积
-                env: Array.from({ length: 12 }, (_, k) => ({ name: `VAR_${k}`, value: 'x'.repeat(60) })),
-              }],
-            },
-          },
-        },
-      });
-      objects.push({
-        apiVersion: 'v1', kind: 'Service',
-        metadata: { name, namespace: `team-${i}` },
-        spec: { selector: { app: name }, ports: [{ port: 80, targetPort: 8080 }] },
-      });
-      objects.push({
-        apiVersion: 'v1', kind: 'ConfigMap',
-        metadata: { name: `${name}-config`, namespace: `team-${i}` },
-        data: { 'app.conf': 'y'.repeat(2000) },
-      });
-    }
-  }
-
-  return {
-    namespaces,
-    images: {
-      [APP_IMAGE]: { pullMs: 10, startupMs: 10, readyAfterMs: 10 },
-      // 坏镜像不在目录里 -> 拉不到 -> Pod 进 ImagePullBackOff
-    },
-    objects: objects as never,
-  };
-}
-
-async function build(spec: OpsWorldSpec) {
-  const world = await createOpsWorld({ world: spec });
-  await world.cluster.advanceBy(60_000);
-  return world;
-}
-
-// 大集群建一次要好几秒，而用到它的用例只读快照、不改世界，所以整个文件共用一个
-let bigCluster: ReturnType<typeof build> | undefined;
-const buildBigCluster = () => (bigCluster ??= build(bigWorld(12, 10)));
-
-const command = (text: string, code: number, out: string): CommandRecord => ({
-  command: text, cwd: '/root', at: 0, code, stdout: out, stderr: code === 0 ? '' : out,
-});
+import { APP_IMAGE, BAD_IMAGE, bigWorld, build, command } from './aicontextWorld';
 
 describe('集群快照', () => {
   it('状态不正常的对象优先带上，健康的可以省', async () => {
@@ -93,45 +25,6 @@ describe('集群快照', () => {
       .toBe(true);
     // 省掉的东西要有个数，模型才知道自己看到的不是全部
     expect(snapshot.omitted.objects).toBeGreaterThan(0);
-  });
-
-  it('各项都有上限', async () => {
-    const world = await buildBigCluster();
-    const history = Array.from({ length: 30 }, (_, i) => command(`kubectl get pods # ${i}`, 0, 'x'.repeat(5000)));
-    const snapshot = buildOpsSnapshot(world, { namespace: 'team-0', history });
-
-    expect(snapshot.workloads.length).toBeLessThanOrEqual(40);
-    expect(snapshot.problems.length).toBeLessThanOrEqual(25);
-    expect(snapshot.events.length).toBeLessThanOrEqual(20);
-    expect(snapshot.commands.length).toBeLessThanOrEqual(8);
-    expect(snapshot.omitted.commands).toBe(22);
-    for (const entry of snapshot.commands) {
-      expect(entry.output.length).toBeLessThan(1400);
-    }
-  });
-
-  /**
-   * 这一条是这组测试存在的理由。
-   *
-   * 一个十二个命名空间、每个十套服务的集群，请求体必须远远低于 Next 的默认
-   * 1mb —— 就算将来有人把 sizeLimit 改回默认值，功能也不该挂。
-   */
-  it('大集群下请求体远低于 1mb', async () => {
-    const world = await buildBigCluster();
-    const history = Array.from({ length: 40 }, (_, i) =>
-      command(`kubectl describe pod pod-${i}`, i % 3 === 0 ? 1 : 0, 'z'.repeat(20000)));
-    const files: Record<string, string> = {};
-    for (let i = 0; i < 20; i += 1) files[`/root/infra/manifest-${i}.yaml`] = 'a'.repeat(30000);
-
-    const snapshot = buildOpsSnapshot(world, { namespace: 'team-0', history, files });
-    const payload = JSON.stringify({ messages: [{ role: 'user', content: '为什么起不来' }], context: { snapshot } });
-
-    // 原始素材是好几 MB（20 个 30KB 的文件 + 40 条 20KB 的输出 + 几百个对象）
-    expect(payload.length).toBeLessThan(200_000);
-    // 也不能压过头压成空壳
-    expect(snapshot.problems.length).toBeGreaterThan(0);
-    expect(snapshot.commands.length).toBe(8);
-    expect(snapshot.files.length).toBeGreaterThan(0);
   });
 
   it('文件有总预算，超了就不再带', async () => {
@@ -245,23 +138,6 @@ describe('复盘的上下文', () => {
     expect(buildOpsSnapshot(world, { history }).commands).toHaveLength(8);
   });
 
-  it('复盘的请求体同样远低于 1mb', async () => {
-    const world = await buildBigCluster();
-    const history = Array.from({ length: 200 }, (_, i) =>
-      command(`kubectl describe pod pod-${i}`, i % 3 === 0 ? 1 : 0, 'z'.repeat(20000)));
-    const files: Record<string, string> = {};
-    for (let i = 0; i < 20; i += 1) files[`/root/infra/manifest-${i}.yaml`] = 'a'.repeat(30000);
-
-    const snapshot = buildOpsSnapshot(world, {
-      namespace: 'team-0', history, files, limits: SNAPSHOT_LIMITS.review,
-    });
-    const payload = JSON.stringify({ context: { snapshot } });
-
-    expect(payload.length).toBeLessThan(200_000);
-    expect(snapshot.commands).toHaveLength(50);
-    expect(snapshot.problems.length).toBeGreaterThan(0);
-  });
-
   it('服务端给复盘的额度更高，但仍然有上限', async () => {
     const snapshot = {
       namespace: 'default', nodes: [], workloads: [], problems: [], events: [],
@@ -329,19 +205,6 @@ describe('快照不能把不健康的说成健康的', () => {
 
     expect(snapshot.problems.some((item) => item.name === 'stuck')).toBe(true);
     expect(buildOpsContext({ snapshot }, 'zh')).toContain('stuck');
-  });
-
-  it('被砍掉的异常对象单独报，不混进「省略的健康对象」', async () => {
-    const world = await buildBigCluster();
-    const snapshot = buildOpsSnapshot(world, { namespace: 'team-0' });
-    expect(snapshot.omitted.problems).toBeGreaterThan(0);
-
-    const text = buildOpsContext({ snapshot }, 'zh');
-    expect(text).toContain(`还有 ${snapshot.omitted.problems} 个状态不正常的对象没列出来`);
-    expect(text).toContain('不是全的');
-    // 健康那句报的数不许把异常的算进去
-    expect(text).toContain(`省略了 ${snapshot.omitted.objects} 个健康对象`);
-    expect(snapshot.omitted.objects).toBeLessThan(snapshot.omitted.problems + snapshot.omitted.objects);
   });
 
   it('异常名额先给当前命名空间，别处的噪音挤不掉学员正在问的那个', async () => {
